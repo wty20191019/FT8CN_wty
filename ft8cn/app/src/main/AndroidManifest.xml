@@ -30,7 +30,7 @@
         <activity
             android:name=".grid_tracker.GridTrackerMainActivity"
             android:screenOrientation="sensorLandscape"
-            android:exported="false">
+            android:exported="true"><!-- 临时调试：测试完成后改回 false -->
             <meta-data
                 android:name="android.app.lib_name"
                 android:value="" />

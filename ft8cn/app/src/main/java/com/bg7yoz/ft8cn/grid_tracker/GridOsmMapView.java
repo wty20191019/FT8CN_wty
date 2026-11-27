@@ -295,6 +295,29 @@ public class GridOsmMapView {
     }
 
     /**
+     * 获取当前所有网格状态的快照，供方位等距视图绘制使用。
+     *
+     * @return 网格和状态列表
+     */
+    public synchronized ArrayList<GridStateSnapshot> getGridStateSnapshot() {
+        ArrayList<GridStateSnapshot> snapshot = new ArrayList<>(gridPolygons.size());
+        for (GridPolygon polygon : gridPolygons) {
+            snapshot.add(new GridStateSnapshot(polygon.grid, polygon.gridMode));
+        }
+        return snapshot;
+    }
+
+    public static class GridStateSnapshot {
+        public final String grid;
+        public final GridMode mode;
+
+        public GridStateSnapshot(String grid, GridMode mode) {
+            this.grid = grid;
+            this.mode = mode;
+        }
+    }
+
+    /**
      * 标记、更新新发生消息的网格
      *
      * @param grid      网格
@@ -518,8 +541,12 @@ public class GridOsmMapView {
      * @param fileName 地图文件名，sqlite格式
      * @return 包含全路径的文件名
      */
-    public String getAssetsCacheFile(Context context, String fileName) {
+    public static String getAssetsCacheFile(Context context, String fileName) {
         File cacheFile = new File(context.getCacheDir(), fileName);
+        //已经复制过就直接用，避免每次切换视图都重新拷贝几MB的地图文件
+        if (cacheFile.exists() && cacheFile.length() > 0) {
+            return cacheFile.getAbsolutePath();
+        }
         try {
             InputStream inputStream = context.getAssets().open(fileName);
             try {

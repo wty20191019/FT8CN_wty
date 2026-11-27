@@ -383,6 +383,9 @@
     <string name="tracker_hide_cq_tips">Hide tips of CQ</string>
     <string name="tracker_show_qsx_tips">Show tips of QSX</string>
     <string name="tracker_hide_qsx_tips">Hide tips of QSX</string>
+    <string name="tracker_aeqd_projection">Azimuthal equidistant</string>
+    <string name="tracker_aeqd_rendering">Rendering azimuthal equidistant map...</string>
+    <string name="tracker_aeqd_no_grid">Please set your Maidenhead grid first</string>
     <string name="track_sample_text_qsl">QSL</string>
     <string name="tracker_sample_qso_text">QSO</string>
     <string name="tracker_sample_qsx_text">QSX</string>

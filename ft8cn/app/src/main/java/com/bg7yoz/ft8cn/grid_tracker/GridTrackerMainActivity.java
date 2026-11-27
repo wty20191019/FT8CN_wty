@@ -28,6 +28,7 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.animation.AnimationUtils;
+import android.widget.CompoundButton;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -83,6 +84,8 @@ public class GridTrackerMainActivity extends AppCompatActivity {
     private QSLRecordStr qlsRecorder = null;//用于历史显示消息
     private MutableLiveData<ArrayList<QSLRecordStr>> qslRecordList = new MutableLiveData<>();
     public static final int DRAW_LINE = 1;
+    //方位等距投影模式，页面重建后保持
+    private static boolean aeqdProjection = true;//临时测试默认开启
 
 
     @SuppressLint("NotifyDataSetChanged")
@@ -96,6 +99,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         setTipsRadioGroupClickerListener();//显示模式Group radio动作
         setShowTipsSwitchClickerListener();//显示提示开关动作
         readConfig();
+        initAeqdProjection();//初始化方位等距投影开关
 
         //读取调用本activity的参数，如果不为空，说明要画参数中的消息
         //画在日志界面中被选择的消息
@@ -106,6 +110,9 @@ public class GridTrackerMainActivity extends AppCompatActivity {
             if (line != null) {
                 line.showInfoWindow();
             }
+            ArrayList<QSLRecordStr> singleRecord = new ArrayList<>();
+            singleRecord.add(qlsRecorder);
+            binding.aeqdMap.setHistoryRecords(singleRecord);
         }
         //画日志界面查询出的全部消息
         String queryKey = intentGet.getStringExtra("qslAll");
@@ -203,6 +210,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                 if (aBoolean) {
                     gridOsmMapView.clearLines();
                     gridOsmMapView.clearMarkers();
+                    binding.aeqdMap.clearLive();
                 }
             }
         });
@@ -234,6 +242,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                     drawMessage(msg);//在地图上画每一个消息
                 }
                 gridOsmMapView.showInfoWindows();
+                updateAeqdData();
                 //}
             }
         });
@@ -319,6 +328,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                     ToastMessage.show(String.format(GeneralVariables.getStringFromResource(
                             R.string.grid_tracker_new_grid), s));
                 }
+                refreshAeqdGrids();
             }
         });
 
@@ -330,6 +340,7 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                     gridOsmMapView.upgradeGridMode(entry.getKey()
                             , entry.getValue() ? GridOsmMapView.GridMode.QSL : GridOsmMapView.GridMode.QSO);
                 }
+                refreshAeqdGrids();
             }
         });
 
@@ -356,7 +367,19 @@ public class GridTrackerMainActivity extends AppCompatActivity {
                     //todo 数据量过大可能会卡死，OOM
                     drawMessage(record);//在地图上画每一个消息
                 }
+                binding.aeqdMap.setHistoryRecords(qslRecordStrs);
+                refreshAeqdGrids();
                 gridOsmMapView.mapUpdate();
+            }
+        });
+
+        //我的网格变化后，方位等距投影需要重新以新网格为中心
+        GeneralVariables.mutableMyMaidenheadGrid.observe(this, new Observer<String>() {
+            @Override
+            public void onChanged(String grid) {
+                if (aeqdProjection) {
+                    applyProjectionMode(true);
+                }
             }
         });
 
@@ -372,6 +395,69 @@ public class GridTrackerMainActivity extends AppCompatActivity {
         setContentView(binding.getRoot());
     }
 
+
+    /**
+     * 初始化方位等距投影开关。
+     */
+    private void initAeqdProjection() {
+        binding.trackerAeqdSwitch.setOnCheckedChangeListener(null);
+        binding.trackerAeqdSwitch.setChecked(aeqdProjection);
+        binding.trackerAeqdSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                applyProjectionMode(isChecked);
+            }
+        });
+        if (aeqdProjection) {
+            applyProjectionMode(true);
+        }
+    }
+
+    /**
+     * 切换 Mercator 地图和方位等距投影。
+     *
+     * @param aeqd true=方位等距投影
+     */
+    private void applyProjectionMode(boolean aeqd) {
+        if (!aeqd) {
+            aeqdProjection = false;
+            binding.aeqdMap.setVisibility(View.GONE);
+            binding.osmMap.setVisibility(View.VISIBLE);
+            binding.osmMap.invalidate();
+            return;
+        }
+
+        String grid = GeneralVariables.getMyMaidenheadGrid();
+        if (grid == null || grid.length() < 4 || !binding.aeqdMap.setCenterGrid(grid)) {
+            aeqdProjection = false;
+            if (binding.trackerAeqdSwitch.isChecked()) {
+                binding.trackerAeqdSwitch.setChecked(false);
+            }
+            ToastMessage.show(getString(R.string.tracker_aeqd_no_grid));
+            return;
+        }
+
+        aeqdProjection = true;
+        updateAeqdData();
+        binding.osmMap.setVisibility(View.GONE);
+        binding.aeqdMap.setVisibility(View.VISIBLE);
+    }
+
+    /**
+     * 把当前的网格、实时消息同步给方位等距视图。
+     */
+    private void updateAeqdData() {
+        if (!aeqdProjection) return;
+        refreshAeqdGrids();
+        ArrayList<Ft8Message> messages = mainViewModel.currentMessages;
+        binding.aeqdMap.updateLive(messages == null ? new ArrayList<Ft8Message>()
+                : new ArrayList<>(messages), mainViewModel.databaseOpr);
+    }
+
+    private void refreshAeqdGrids() {
+        if (!aeqdProjection) return;
+        binding.aeqdMap.setGridStates(gridOsmMapView.getGridStateSnapshot());
+    }
 
     /**
      * 在地图上画消息，包括收发消息和CQ消息

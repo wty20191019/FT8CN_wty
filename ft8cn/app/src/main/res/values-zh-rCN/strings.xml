@@ -375,6 +375,9 @@
     <string name="tracker_hide_cq_tips">隐藏CQ提示</string>
     <string name="tracker_show_qsx_tips">显示QSX提示</string>
     <string name="tracker_hide_qsx_tips">隐藏QSX提示</string>
+    <string name="tracker_aeqd_projection">方位等距投影</string>
+    <string name="tracker_aeqd_rendering">正在生成方位等距底图…</string>
+    <string name="tracker_aeqd_no_grid">请先设置我的网格</string>
     <string name="track_sample_text_qsl">QSL</string>
     <string name="tracker_sample_qso_text" >QSO</string>
     <string name="tracker_sample_qsx_text">QSX</string>
