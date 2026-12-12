@@ -253,14 +253,18 @@ public class Ft8Message {
         }
 
         if (i3 == 0 && (n3 == 1)) {//说明是DXpedition
-
-            return String.format("%s RR73; %s %s %s%d"
-                    ,callsignTo
-                    ,dx_call_to2
-                    ,hashList.getCallsign(new long[]{callFromHash10})
-                    ,report > 0 ? "+" : "-"
-                    ,report
-            );
+            //CALL1 RR73; CALL2 <FOX> REPORT
+            //callsignTo 是正在通联的 Hound，callsignFrom 是发送方 Fox，
+            //dx_call_to2 是同时被报告的第二 Hound。
+            String second = dx_call_to2 == null ? "" : dx_call_to2;
+            String fox = callsignFrom == null ? "" : callsignFrom;
+            String reportText = report == -100 ? "" : String.format("%+03d", report);
+            return String.format("%s RR73; %s %s %s"
+                    , callsignTo
+                    , second
+                    , fox
+                    , reportText
+            ).trim();
         }
 
         if (i3 == 3){//说明是RTTY RU消息
