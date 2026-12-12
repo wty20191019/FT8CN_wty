@@ -5,12 +5,12 @@ target min API             : 23
 page size                   : 16384 (16 KB)
 
 arm64-v8a/libwsjtx_Android.so
-  size    : 2128568 bytes (2.03 MB)
-  sha256  : b301aa35f8bfae699c9af0f15fa2b17a71c9a7a054a181c5c7bcc537103e26aa
+  size    : 1953032 bytes (1.86 MB)
+  sha256  : 65b3fa21710d20f83069a4322117ae4bc6588f4d139301258757cfa07e3ee643
 
 x86_64/libwsjtx_Android.so
-  size    : 3262088 bytes (3.11 MB)
-  sha256  : 9c94d1f22e6756e44d756f61b6c4330eeef0e5b2ccc6519947c1c917dc86ad5c
+  size    : 3254888 bytes (3.10 MB)
+  sha256  : da1a4b501483ce9df97e1d84d0cb429667d4a3909d7dcbe6966ad9f33ac792f0
 
 NEEDED libraries:
   liblog.so libm.so libdl.so libc.so

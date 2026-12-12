@@ -169,10 +169,26 @@ public final class WsjtxDecoder implements AutoCloseable {
         public final String callFrom;
         public final String extra;
         public final String grid;
+        /** DXpedition 的第二个接收呼号（CALL1 RR73; CALL2 <FOX> RPT）。 */
+        public final String dxCallTo2;
+        /** Field Day / RTTY RU / EU VHF 的 R 标志。 */
+        public final int rFlag;
+        /** RTTY RU 的 TU; 标志。 */
+        public final int rttyTu;
+        /** RTTY RU 的地区或序列号。 */
+        public final String rttyState;
+        /** Field Day 的发射级别字母。 */
+        public final String arrlClass;
+        /** Field Day 的 ARRL/RAC 地区。 */
+        public final String arrlRac;
+        /** EU VHF 的序列号；Field Day 时复用为发射机数量。 */
+        public final int euSerial;
 
         private Row(String text, float snr, float dt, float freq, int mode, int flags,
                     boolean structured, int i3, int n3, String callTo, String callFrom,
-                    String extra, int report, String grid) {
+                    String extra, int report, String grid, String dxCallTo2,
+                    int rFlag, int rttyTu, String rttyState, String arrlClass,
+                    String arrlRac, int euSerial) {
             this.text = text;
             this.snr = snr;
             this.dt = dt;
@@ -187,6 +203,13 @@ public final class WsjtxDecoder implements AutoCloseable {
             this.extra = extra;
             this.report = report;
             this.grid = grid;
+            this.dxCallTo2 = dxCallTo2;
+            this.rFlag = rFlag;
+            this.rttyTu = rttyTu;
+            this.rttyState = rttyState;
+            this.arrlClass = arrlClass;
+            this.arrlRac = arrlRac;
+            this.euSerial = euSerial;
         }
 
         static Row parse(String line) {
@@ -206,6 +229,14 @@ public final class WsjtxDecoder implements AutoCloseable {
                 String extra = structured ? f[10] : "";
                 int report = structured ? Integer.parseInt(f[11]) : -100;
                 String grid = structured ? f[12] : "";
+                // 旧版 so 没有下面这些特殊报文字段，缺失时使用默认值。
+                String dxCallTo2 = f.length > 13 ? f[13] : "";
+                int rFlag = parseIntOr(f, 14, 0);
+                int rttyTu = parseIntOr(f, 15, 0);
+                String rttyState = f.length > 16 ? f[16] : "";
+                String arrlClass = f.length > 17 ? f[17] : "";
+                String arrlRac = f.length > 18 ? f[18] : "";
+                int euSerial = parseIntOr(f, 19, 0);
 
                 return new Row(
                         f[0],
@@ -215,9 +246,20 @@ public final class WsjtxDecoder implements AutoCloseable {
                         Integer.parseInt(f[4]),
                         Integer.parseInt(f[5]),
                         structured && i3 >= 0 && n3 >= 0,
-                        i3, n3, callTo, callFrom, extra, report, grid);
+                        i3, n3, callTo, callFrom, extra, report, grid,
+                        dxCallTo2, rFlag, rttyTu, rttyState, arrlClass,
+                        arrlRac, euSerial);
             } catch (NumberFormatException e) {
                 return null;
+            }
+        }
+
+        private static int parseIntOr(String[] fields, int index, int def) {
+            if (index >= fields.length) return def;
+            try {
+                return Integer.parseInt(fields[index]);
+            } catch (NumberFormatException e) {
+                return def;
             }
         }
 
@@ -225,9 +267,13 @@ public final class WsjtxDecoder implements AutoCloseable {
         public String toString() {
             return String.format(Locale.US,
                     "%s  snr=%.1f dt=%.2f freq=%.0f mode=%d flags=%d"
-                            + " i3=%d n3=%d to=%s from=%s extra=%s report=%d grid=%s",
+                            + " i3=%d n3=%d to=%s from=%s extra=%s report=%d grid=%s"
+                            + " dxTo2=%s r=%d tu=%d rttyState=%s arrlClass=%s"
+                            + " arrlRac=%s euSerial=%d",
                     text, snr, dt, freq, mode, flags,
-                    i3, n3, callTo, callFrom, extra, report, grid);
+                    i3, n3, callTo, callFrom, extra, report, grid,
+                    dxCallTo2, rFlag, rttyTu, rttyState, arrlClass,
+                    arrlRac, euSerial);
         }
     }
 

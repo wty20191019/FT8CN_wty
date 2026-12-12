@@ -2117,10 +2117,28 @@ enum MfskStatus mfsk_session_copy_info(const struct MfskDecodeSession *dec,
  * Structured fields for the `index`-th row of the last decode.
  *
  * Writes a tab-separated line:
- * `i3 \t n3 \t call_to \t call_from \t extra \t report \t grid`.
- * This lets a JNI/UI layer stop guessing message structure from the rendered
- * text. Returns `MfskStatus::InvalidArg` when the row has no 77-bit payload
- * or the output buffer is too small.
+ * `i3 \t n3 \t call_to \t call_from \t extra \t report \t grid \t
+ *  dx_call_to2 \t r_flag \t rtty_tu \t rtty_state \t arrl_class \t
+ *  arrl_rac \t eu_serial`.
+ *
+ * The first seven fields are the original contract. The trailing seven were
+ * added so FT8CN's special message types (DXpedition, Field Day, RTTY RU,
+ * EU VHF) map onto `Ft8Message` without re-parsing the rendered text.
+ *
+ * Notes on the mapping:
+ * - DXpedition (`K1ABC RR73; W9XYZ <KH1/KH7Z> -08`): the sender is the Fox
+ *   (`call3`), not the second hound. `call2` goes to `dx_call_to2`.
+ * - Standard messages keep the payload's raw `i3`, so i3=2 (EU VHF) is not
+ *   downgraded to i3=1.
+ * - Field Day keeps the payload's raw `n3`, so 0.4 (17-32 transmitters) is
+ *   not reported as 0.3.
+ * - RTTY RU stores its RST in `report` and the state/serial in
+ *   `rtty_state`.
+ * - EU VHF splits the six-digit exchange into `report` (RS) and
+ *   `eu_serial`.
+ *
+ * Returns `MfskStatus::InvalidArg` when the row has no 77-bit payload or the
+ * output buffer is too small.
  */
 MFSK_API
 enum MfskStatus mfsk_session_copy_fields(const struct MfskDecodeSession *dec,

@@ -447,6 +447,14 @@ public class FT8SignalListener {
             msg.extraInfo = row.extra == null ? "" : row.extra;
             msg.report = row.report;
             msg.maidenGrid = row.grid == null ? "" : row.grid;
+            // 特殊报文（DXpedition/Field Day/RTTY RU/EU VHF）的附加字段
+            msg.dx_call_to2 = row.dxCallTo2 == null ? "" : row.dxCallTo2;
+            msg.r_flag = row.rFlag;
+            msg.rtty_tu = row.rttyTu;
+            msg.rtty_state = row.rttyState == null ? "" : row.rttyState;
+            msg.arrl_class = row.arrlClass == null ? "" : row.arrlClass;
+            msg.arrl_rac = row.arrlRac == null ? "" : row.arrlRac;
+            msg.eu_serial = row.euSerial;
         } else {
             // 兼容没有结构化字段的旧版 so
             Log.w(TAG, "wsjtx 行没有结构化字段，回退文本解析");
