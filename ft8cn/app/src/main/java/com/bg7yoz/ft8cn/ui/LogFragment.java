@@ -85,11 +85,7 @@ public class LogFragment extends Fragment {
     private int lastItemPosition;
     private ShareLogsProgressDialog dialog = null;//生成共享log的对话框
 
-    private static final int REQUEST_LOTW_CERT = 1001;
-    private AlertDialog lotwDialog;
-    private TextView lotwCertPathView;
-    private EditText lotwCertPasswordEdit;
-    private File lotwCertFile;
+
 
 
     public LogFragment() {
@@ -342,7 +338,7 @@ public class LogFragment extends Fragment {
                 case 5: {
                     ArrayList<QSLRecordStr> one = new ArrayList<>();
                     one.add(logQSLAdapter.getRecord(position));
-                    showLotwUploadDialog(one);
+                    uploadWithSettings(one);
                 }
                     break;
 
@@ -753,22 +749,18 @@ public class LogFragment extends Fragment {
         mainViewModel.databaseOpr.getQSLRecordByCallsign(true, 0, mainViewModel.queryKey,
                 mainViewModel.queryFilter, new OnQueryQSLRecordCallsign() {
                     @Override
-                    public void afterQuery(ArrayList<QSLRecordStr> records) {
-                        final ArrayList<QSLRecordStr> pending = new ArrayList<>();
-                        for (QSLRecordStr r : records) {
-                            if (!r.isLotW_uploaded && !r.isLotW_QSL) pending.add(r);
-                        }
+                    public void afterQuery(final ArrayList<QSLRecordStr> records) {
                         if (!isAdded()) return;
                         requireActivity().runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
                                 if (!isAdded()) return;
-                                if (pending.isEmpty()) {
+                                if (records.isEmpty()) {
                                     Toast.makeText(requireContext(),
                                             R.string.lotw_upload_no_records,
                                             Toast.LENGTH_SHORT).show();
                                 } else {
-                                    showLotwUploadDialog(pending);
+                                    showLotwSelectionDialog(records);
                                 }
                             }
                         });
@@ -777,126 +769,112 @@ public class LogFragment extends Fragment {
     }
 
     /**
-     * 弹出 LoTW 上传对话框：选择 .p12 证书、填写站点信息并上传
+     * 多选日志后上传或导出到 LoTW
      */
-    private void showLotwUploadDialog(final ArrayList<QSLRecordStr> records) {
-        View view = LayoutInflater.from(requireContext())
-                .inflate(R.layout.dialog_lotw_upload, null);
-        Button selectCert = (Button) view.findViewById(R.id.lotwSelectCertButton);
-        lotwCertPathView = (TextView) view.findViewById(R.id.lotwCertPathTextView);
-        lotwCertPasswordEdit = (EditText) view.findViewById(R.id.lotwCertPasswordEdit);
-        final EditText stationCall = (EditText) view.findViewById(R.id.lotwStationCallEdit);
-        final EditText stationDxcc = (EditText) view.findViewById(R.id.lotwStationDxccEdit);
-        final EditText stationGrid = (EditText) view.findViewById(R.id.lotwStationGridEdit);
-        final EditText stationItuz = (EditText) view.findViewById(R.id.lotwStationItuzEdit);
-        final EditText stationCqz = (EditText) view.findViewById(R.id.lotwStationCqzEdit);
-
-        SharedPreferences prefs = lotwPrefs();
-        String certPath = prefs.getString("cert_path", "");
-        if (!certPath.isEmpty() && new File(certPath).isFile()) {
-            lotwCertFile = new File(certPath);
-            lotwCertPathView.setText(lotwCertFile.getName());
-        } else {
-            lotwCertFile = null;
-            lotwCertPathView.setText(R.string.lotw_cert_none);
+    private void showLotwSelectionDialog(final ArrayList<QSLRecordStr> records) {
+        final boolean[] checked = new boolean[records.size()];
+        String[] items = new String[records.size()];
+        for (int i = 0; i < records.size(); i++) {
+            QSLRecordStr r = records.get(i);
+            checked[i] = !r.isLotW_uploaded && !r.isLotW_QSL;
+            items[i] = r.getCall() + "  " + r.getTime_on() + "  "
+                    + r.getBand() + " " + r.getMode()
+                    + (r.isLotW_uploaded ? GeneralVariables.getStringFromResource(
+                    R.string.lotw_uploaded_mark) : "");
         }
-        stationCall.setText(prefs.getString("station_call",
-                records.isEmpty() ? "" : records.get(0).getStation_callsign()));
-        stationDxcc.setText(prefs.getString("station_dxcc", ""));
-        stationGrid.setText(prefs.getString("station_grid",
-                records.isEmpty() ? "" : records.get(0).getMy_gridsquare()));
-        stationItuz.setText(prefs.getString("station_ituz", ""));
-        stationCqz.setText(prefs.getString("station_cqz", ""));
-        lotwCertPasswordEdit.setText("");
-
-        selectCert.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("*/*");
-                startActivityForResult(intent, REQUEST_LOTW_CERT);
-            }
-        });
-
-        lotwDialog = new AlertDialog.Builder(requireContext())
-                .setTitle(R.string.lotw_upload_title)
-                .setView(view)
-                .setPositiveButton(R.string.lotw_upload_button, null)
-                .setNeutralButton(R.string.lotw_export_button, null)
+        new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.lotw_select_logs_title)
+                .setMultiChoiceItems(items, checked,
+                        new DialogInterface.OnMultiChoiceClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which,
+                                                boolean isChecked) {
+                                checked[which] = isChecked;
+                            }
+                        })
+                .setPositiveButton(R.string.lotw_upload_button,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                ArrayList<QSLRecordStr> selected =
+                                        collectSelectedRecords(records, checked);
+                                if (selected.isEmpty()) {
+                                    Toast.makeText(requireContext(),
+                                            R.string.lotw_selected_none,
+                                            Toast.LENGTH_SHORT).show();
+                                    return;
+                                }
+                                uploadWithSettings(selected);
+                            }
+                        })
+                .setNeutralButton(R.string.lotw_export_button,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                ArrayList<QSLRecordStr> selected =
+                                        collectSelectedRecords(records, checked);
+                                if (selected.isEmpty()) {
+                                    Toast.makeText(requireContext(),
+                                            R.string.lotw_selected_none,
+                                            Toast.LENGTH_SHORT).show();
+                                    return;
+                                }
+                                exportWithSettings(selected);
+                            }
+                        })
                 .setNegativeButton(R.string.cancel, null)
-                .create();
-        lotwDialog.setOnShowListener(new DialogInterface.OnShowListener() {
-            @Override
-            public void onShow(DialogInterface d) {
-                lotwDialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                        .setOnClickListener(new View.OnClickListener() {
-                            @Override
-                            public void onClick(View v) {
-                                if (!checkLotwDialogInput()) return;
-                                String password = lotwCertPasswordEdit.getText().toString();
-                                LoTWTq8Signer.Station station = collectLotwStation(
-                                        stationCall, stationDxcc, stationGrid,
-                                        stationItuz, stationCqz);
-                                lotwDialog.dismiss();
-                                uploadRecordsToLotw(records, lotwCertFile, password, station);
-                            }
-                        });
-                lotwDialog.getButton(AlertDialog.BUTTON_NEUTRAL)
-                        .setOnClickListener(new View.OnClickListener() {
-                            @Override
-                            public void onClick(View v) {
-                                if (!checkLotwDialogInput()) return;
-                                String password = lotwCertPasswordEdit.getText().toString();
-                                LoTWTq8Signer.Station station = collectLotwStation(
-                                        stationCall, stationDxcc, stationGrid,
-                                        stationItuz, stationCqz);
-                                lotwDialog.dismiss();
-                                exportTq8(records, lotwCertFile, password, station);
-                            }
-                        });
-            }
-        });
-        lotwDialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
-            @Override
-            public void onDismiss(DialogInterface dialog) {
-                lotwDialog = null;
-                lotwCertPathView = null;
-                lotwCertPasswordEdit = null;
-            }
-        });
-        lotwDialog.show();
+                .show();
     }
 
-    @Override
-    public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQUEST_LOTW_CERT && resultCode == android.app.Activity.RESULT_OK
-                && data != null && data.getData() != null) {
-            Uri uri = data.getData();
-            try {
-                InputStream in = requireContext().getContentResolver().openInputStream(uri);
-                if (in == null) throw new Exception("无法打开证书文件");
-                ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                byte[] buf = new byte[4096];
-                int n;
-                while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
-                in.close();
-                File dir = new File(requireContext().getFilesDir(), "lotw");
-                if (!dir.exists()) dir.mkdirs();
-                File out = new File(dir, "cert.p12");
-                FileOutputStream fos = new FileOutputStream(out);
-                fos.write(bos.toByteArray());
-                fos.close();
-                lotwCertFile = out;
-                lotwPrefs().edit().putString("cert_path", out.getAbsolutePath()).apply();
-                if (lotwCertPathView != null) lotwCertPathView.setText(out.getName());
-                Toast.makeText(requireContext(), R.string.lotw_cert_select,
-                        Toast.LENGTH_SHORT).show();
-            } catch (Exception e) {
-                Toast.makeText(requireContext(), e.getMessage(), Toast.LENGTH_SHORT).show();
-            }
+    private ArrayList<QSLRecordStr> collectSelectedRecords(
+            ArrayList<QSLRecordStr> records, boolean[] checked) {
+        ArrayList<QSLRecordStr> selected = new ArrayList<>();
+        for (int i = 0; i < records.size() && i < checked.length; i++) {
+            if (checked[i]) selected.add(records.get(i));
         }
+        return selected;
+    }
+
+    private LoTWTq8Signer.Station loadLotwStationSettings(SharedPreferences prefs) {
+        LoTWTq8Signer.Station station = new LoTWTq8Signer.Station();
+        station.call = prefs.getString("station_call", "").trim();
+        station.dxcc = prefs.getString("station_dxcc", "").trim();
+        station.grid = prefs.getString("station_grid", "").trim();
+        station.ituz = prefs.getString("station_ituz", "").trim();
+        station.cqz = prefs.getString("station_cqz", "").trim();
+        return station;
+    }
+
+    private boolean isLotwConfigured(SharedPreferences prefs, LoTWTq8Signer.Station station) {
+        String certPath = prefs.getString("cert_path", "");
+        if (certPath.isEmpty() || !new File(certPath).isFile()) return false;
+        return !(station.grid.isEmpty() || station.ituz.isEmpty() || station.cqz.isEmpty());
+    }
+
+    private void uploadWithSettings(final ArrayList<QSLRecordStr> records) {
+        SharedPreferences prefs = lotwPrefs();
+        LoTWTq8Signer.Station station = loadLotwStationSettings(prefs);
+        if (!isLotwConfigured(prefs, station)) {
+            Toast.makeText(requireContext(), R.string.lotw_need_config,
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        File certFile = new File(prefs.getString("cert_path", ""));
+        String password = prefs.getString("cert_password", "");
+        uploadRecordsToLotw(records, certFile, password, station);
+    }
+
+    private void exportWithSettings(final ArrayList<QSLRecordStr> records) {
+        SharedPreferences prefs = lotwPrefs();
+        LoTWTq8Signer.Station station = loadLotwStationSettings(prefs);
+        if (!isLotwConfigured(prefs, station)) {
+            Toast.makeText(requireContext(), R.string.lotw_need_config,
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        File certFile = new File(prefs.getString("cert_path", ""));
+        String password = prefs.getString("cert_password", "");
+        exportTq8(records, certFile, password, station);
     }
 
     private static byte[] readFileBytes(File file) throws Exception {
@@ -907,36 +885,6 @@ public class LogFragment extends Fragment {
         while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
         in.close();
         return bos.toByteArray();
-    }
-
-    private boolean checkLotwDialogInput() {
-        if (lotwCertFile == null || !lotwCertFile.isFile()) {
-            Toast.makeText(requireContext(), R.string.lotw_upload_need_cert,
-                    Toast.LENGTH_SHORT).show();
-            return false;
-        }
-        return true;
-    }
-
-    private LoTWTq8Signer.Station collectLotwStation(EditText stationCall,
-                                                      EditText stationDxcc,
-                                                      EditText stationGrid,
-                                                      EditText stationItuz,
-                                                      EditText stationCqz) {
-        LoTWTq8Signer.Station station = new LoTWTq8Signer.Station();
-        station.call = stationCall.getText().toString().trim();
-        station.dxcc = stationDxcc.getText().toString().trim();
-        station.grid = stationGrid.getText().toString().trim();
-        station.ituz = stationItuz.getText().toString().trim();
-        station.cqz = stationCqz.getText().toString().trim();
-        lotwPrefs().edit()
-                .putString("station_call", station.call)
-                .putString("station_dxcc", station.dxcc)
-                .putString("station_grid", station.grid)
-                .putString("station_ituz", station.ituz)
-                .putString("station_cqz", station.cqz)
-                .apply();
-        return station;
     }
 
     /**
@@ -1077,10 +1025,6 @@ public class LogFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
-        if (lotwDialog != null) {
-            lotwDialog.dismiss();
-            lotwDialog = null;
-        }
         if (binding != null) {
             binding.logRecyclerView.setAdapter(null);
         }

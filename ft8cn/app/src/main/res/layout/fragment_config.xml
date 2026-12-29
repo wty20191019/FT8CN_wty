@@ -2059,6 +2059,138 @@
                     </androidx.constraintlayout.widget.ConstraintLayout>
 
 
+                    <LinearLayout
+                        android:id="@+id/lotwLayout"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_margin="2dp"
+                        android:background="@drawable/editor_layout_style"
+                        android:orientation="vertical"
+                        android:padding="8dp"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toBottomOf="@+id/qrzLayout">
+
+                        <TextView
+                            android:id="@+id/lotwSettingsTextView"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/lotw_settings"
+                            android:textColor="@color/text_view_color"
+                            android:textSize="14sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/lotwSelectCertButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/lotw_cert_select"
+                                android:textSize="12sp" />
+
+                            <TextView
+                                android:id="@+id/lotwCertPathTextView"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1"
+                                android:text="@string/lotw_cert_none"
+                                android:textColor="@color/text_view_color"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <EditText
+                            android:id="@+id/lotwCertPasswordEdit"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/editor_style"
+                            android:hint="@string/lotw_cert_password"
+                            android:importantForAutofill="no"
+                            android:inputType="textPassword"
+                            android:minHeight="14dp"
+                            android:textColor="@color/text_view_color"
+                            android:textSize="16sp" />
+
+                        <EditText
+                            android:id="@+id/lotwStationCallEdit"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/editor_style"
+                            android:hint="@string/lotw_station_call"
+                            android:importantForAutofill="no"
+                            android:inputType="textCapCharacters"
+                            android:minHeight="14dp"
+                            android:textColor="@color/text_view_color"
+                            android:textSize="16sp" />
+
+                        <EditText
+                            android:id="@+id/lotwStationDxccEdit"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/editor_style"
+                            android:hint="@string/lotw_station_dxcc"
+                            android:importantForAutofill="no"
+                            android:inputType="number"
+                            android:minHeight="14dp"
+                            android:textColor="@color/text_view_color"
+                            android:textSize="16sp" />
+
+                        <EditText
+                            android:id="@+id/lotwStationGridEdit"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/editor_style"
+                            android:hint="@string/lotw_station_grid"
+                            android:importantForAutofill="no"
+                            android:inputType="textCapCharacters"
+                            android:minHeight="14dp"
+                            android:textColor="@color/text_view_color"
+                            android:textSize="16sp" />
+
+                        <EditText
+                            android:id="@+id/lotwStationItuzEdit"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/editor_style"
+                            android:hint="@string/lotw_station_ituz"
+                            android:importantForAutofill="no"
+                            android:inputType="number"
+                            android:minHeight="14dp"
+                            android:textColor="@color/text_view_color"
+                            android:textSize="16sp" />
+
+                        <EditText
+                            android:id="@+id/lotwStationCqzEdit"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/editor_style"
+                            android:hint="@string/lotw_station_cqz"
+                            android:importantForAutofill="no"
+                            android:inputType="number"
+                            android:minHeight="14dp"
+                            android:textColor="@color/text_view_color"
+                            android:textSize="16sp" />
+
+                        <Button
+                            android:id="@+id/lotwCheckButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="@string/lotw_check_button"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
                     <androidx.constraintlayout.widget.ConstraintLayout
                         android:id="@+id/clearCacheLayout"
                         android:layout_width="0dp"
@@ -2067,7 +2199,7 @@
                         android:background="@drawable/editor_layout_style"
                         app:layout_constraintEnd_toEndOf="parent"
                         app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toBottomOf="@+id/qrzLayout">
+                        app:layout_constraintTop_toBottomOf="@+id/lotwLayout">
 
                         <TextView
                             android:id="@+id/clearCacheText"

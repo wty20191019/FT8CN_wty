@@ -442,6 +442,16 @@
     <string name="lotw_upload_success">LoTW 上传成功：%d 条日志</string>
     <string name="lotw_upload_failed">LoTW 上传失败：%s</string>
     <string name="lotw_upload_need_cert">请选择证书并填写密码和站点信息</string>
+    <string name="lotw_settings">LoTW 设置</string>
+    <string name="lotw_check_button">检查证书</string>
+    <string name="lotw_checking">正在检查证书…</string>
+    <string name="lotw_cert_valid">证书有效：%1$s DXCC %2$s（%3$s ~ %4$s）</string>
+    <string name="lotw_cert_invalid">证书检查失败：%1$s</string>
+    <string name="lotw_cert_selected">证书已保存</string>
+    <string name="lotw_need_config">请先在设置页完成 LoTW 配置</string>
+    <string name="lotw_select_logs_title">选择要上传到 LoTW 的日志</string>
+    <string name="lotw_selected_none">请至少选择一条日志</string>
+    <string name="lotw_uploaded_mark"> 【已上传】</string>
     <string name="tracker_query_qso_info">正在查询QSO日志数据…</string>
     <string name="html_callsign_grid_total">合计：%d</string>
     <string name="html_message_page_count">总页数：%d</string>

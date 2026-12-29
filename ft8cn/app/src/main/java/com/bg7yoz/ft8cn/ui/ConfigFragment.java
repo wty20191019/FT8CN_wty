@@ -6,7 +6,10 @@ package com.bg7yoz.ft8cn.ui;
  */
 
 import android.annotation.SuppressLint;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -17,6 +20,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.CompoundButton;
+import android.widget.EditText;
+import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
@@ -33,13 +39,19 @@ import com.bg7yoz.ft8cn.database.OperationBand;
 import com.bg7yoz.ft8cn.database.RigNameList;
 import com.bg7yoz.ft8cn.databinding.FragmentConfigBinding;
 import com.bg7yoz.ft8cn.ft8signal.FT8Package;
+import com.bg7yoz.ft8cn.log.LoTWTq8Signer;
 import com.bg7yoz.ft8cn.log.ThirdPartyService;
 import com.bg7yoz.ft8cn.maidenhead.MaidenheadGrid;
 import com.bg7yoz.ft8cn.rigs.InstructionSet;
 import com.bg7yoz.ft8cn.timer.UtcTimer;
 import com.bg7yoz.ft8cn.wave.AudioInputSource;
 
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 
 /**
  * A simple {@link Fragment} subclass.
@@ -47,6 +59,7 @@ import java.io.IOException;
  */
 public class ConfigFragment extends Fragment {
     private static final String TAG = "ConfigFragment";
+    private static final int REQUEST_LOTW_CERT = 2001;
     private MainViewModel mainViewModel;
     private FragmentConfigBinding binding;
     private BandsSpinnerAdapter bandsSpinnerAdapter;
@@ -474,6 +487,31 @@ public class ConfigFragment extends Fragment {
         binding.qrzApiKeyTextEdit.removeTextChangedListener(onQrzApiKeyChanged);
         binding.qrzApiKeyTextEdit.setText(GeneralVariables.getQrzApiKey());
         binding.qrzApiKeyTextEdit.addTextChangedListener(onQrzApiKeyChanged);
+
+        // LoTW 配置
+        bindLotwPref(binding.lotwCertPasswordEdit, "cert_password", "");
+        bindLotwPref(binding.lotwStationCallEdit, "station_call", GeneralVariables.myCallsign);
+        bindLotwPref(binding.lotwStationDxccEdit, "station_dxcc", "");
+        bindLotwPref(binding.lotwStationGridEdit, "station_grid",
+                GeneralVariables.getMyMaidenheadGrid());
+        bindLotwPref(binding.lotwStationItuzEdit, "station_ituz", "");
+        bindLotwPref(binding.lotwStationCqzEdit, "station_cqz", "");
+        updateLotwCertPathText();
+        binding.lotwSelectCertButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("*/*");
+                startActivityForResult(intent, REQUEST_LOTW_CERT);
+            }
+        });
+        binding.lotwCheckButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                checkLotwCert();
+            }
+        });
 
 
         //设置同频发射开关
@@ -1732,6 +1770,154 @@ public class ConfigFragment extends Fragment {
             }
         });
 
+    }
+
+    private SharedPreferences lotwPrefs() {
+        return requireContext().getSharedPreferences("lotw_config", Context.MODE_PRIVATE);
+    }
+
+    private void bindLotwPref(final EditText edit, final String key, String defaultValue) {
+        final SharedPreferences prefs = lotwPrefs();
+        String def = defaultValue == null ? "" : defaultValue;
+        if (!prefs.contains(key) && !def.isEmpty()) {
+            prefs.edit().putString(key, def).apply();
+        }
+        edit.setText(prefs.getString(key, def));
+        edit.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable editable) {
+                prefs.edit().putString(key, editable.toString()).apply();
+            }
+        });
+    }
+
+    private void updateLotwCertPathText() {
+        if (binding == null) return;
+        String path = lotwPrefs().getString("cert_path", "");
+        if (!path.isEmpty() && new File(path).isFile()) {
+            binding.lotwCertPathTextView.setText(new File(path).getName());
+        } else {
+            binding.lotwCertPathTextView.setText(R.string.lotw_cert_none);
+        }
+    }
+
+    private static byte[] readFileBytes(File file) throws Exception {
+        FileInputStream in = new FileInputStream(file);
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        byte[] buf = new byte[4096];
+        int n;
+        while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+        in.close();
+        return bos.toByteArray();
+    }
+
+    /**
+     * 检查 .p12 证书和密码，并自动补充空的呼号/DXCC
+     */
+    private void checkLotwCert() {
+        SharedPreferences prefs = lotwPrefs();
+        String path = prefs.getString("cert_path", "");
+        if (path.isEmpty() || !new File(path).isFile()) {
+            Toast.makeText(requireContext(), R.string.lotw_upload_need_cert,
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final File certFile = new File(path);
+        final String password = prefs.getString("cert_password", "");
+        if (binding != null) {
+            binding.lotwCheckButton.setEnabled(false);
+            binding.lotwCheckButton.setText(R.string.lotw_checking);
+        }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    byte[] p12 = readFileBytes(certFile);
+                    final LoTWTq8Signer.CertInfo info =
+                            LoTWTq8Signer.readCertInfo(p12, password);
+                    if (!isAdded()) return;
+                    requireActivity().runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (binding == null) return;
+                            binding.lotwCheckButton.setEnabled(true);
+                            binding.lotwCheckButton.setText(R.string.lotw_check_button);
+                            if (binding.lotwStationCallEdit.getText().toString().trim().isEmpty()) {
+                                binding.lotwStationCallEdit.setText(info.callsign);
+                            }
+                            if (binding.lotwStationDxccEdit.getText().toString().trim().isEmpty()) {
+                                binding.lotwStationDxccEdit.setText(info.dxcc);
+                            }
+                            Toast.makeText(requireContext(), String.format(
+                                    GeneralVariables.getStringFromResource(
+                                            R.string.lotw_cert_valid),
+                                    info.callsign, info.dxcc, info.validFrom, info.validTo),
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    });
+                } catch (final Throwable e) {
+                    if (!isAdded()) return;
+                    requireActivity().runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (binding != null) {
+                                binding.lotwCheckButton.setEnabled(true);
+                                binding.lotwCheckButton.setText(R.string.lotw_check_button);
+                            }
+                            String msg = e.getMessage() == null ? e.toString() : e.getMessage();
+                            Toast.makeText(requireContext(), String.format(
+                                    GeneralVariables.getStringFromResource(
+                                            R.string.lotw_cert_invalid), msg),
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    @Override
+    public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_LOTW_CERT
+                && resultCode == android.app.Activity.RESULT_OK
+                && data != null && data.getData() != null) {
+            Uri uri = data.getData();
+            try {
+                InputStream in = requireContext().getContentResolver().openInputStream(uri);
+                if (in == null) throw new Exception("无法打开证书文件");
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+                in.close();
+                File dir = new File(requireContext().getFilesDir(), "lotw");
+                if (!dir.exists()) dir.mkdirs();
+                File out = new File(dir, "cert.p12");
+                FileOutputStream fos = new FileOutputStream(out);
+                fos.write(bos.toByteArray());
+                fos.close();
+                lotwPrefs().edit().putString("cert_path", out.getAbsolutePath()).apply();
+                updateLotwCertPathText();
+                Toast.makeText(requireContext(), R.string.lotw_cert_selected,
+                        Toast.LENGTH_SHORT).show();
+                if (!lotwPrefs().getString("cert_password", "").isEmpty()) {
+                    checkLotwCert();
+                }
+            } catch (Exception e) {
+                Toast.makeText(requireContext(),
+                        e.getMessage() == null ? e.toString() : e.getMessage(),
+                        Toast.LENGTH_SHORT).show();
+            }
+        }
     }
 
     /**

@@ -450,6 +450,16 @@
     <string name="lotw_upload_success">Uploaded %d QSOs to LoTW</string>
     <string name="lotw_upload_failed">LoTW upload failed: %s</string>
     <string name="lotw_upload_need_cert">Please choose a certificate and fill password and station fields</string>
+    <string name="lotw_settings">LoTW Settings</string>
+    <string name="lotw_check_button">Check certificate</string>
+    <string name="lotw_checking">Checking certificate…</string>
+    <string name="lotw_cert_valid">Certificate valid: %1$s DXCC %2$s (%3$s ~ %4$s)</string>
+    <string name="lotw_cert_invalid">Certificate check failed: %1$s</string>
+    <string name="lotw_cert_selected">Certificate saved</string>
+    <string name="lotw_need_config">Please configure LoTW in Settings first</string>
+    <string name="lotw_select_logs_title">Select logs to upload to LoTW</string>
+    <string name="lotw_selected_none">Please select at least one log</string>
+    <string name="lotw_uploaded_mark"> [uploaded]</string>
     <string name="tracker_query_qso_info">Querying QSO data…</string>
     <string name="html_callsign_grid_total">Total : %d</string>
     <string name="html_message_page_count">Page count : %d</string>
