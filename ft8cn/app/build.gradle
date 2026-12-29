@@ -21,8 +21,8 @@ android {
         applicationId "com.bg7yoz.ft8cn"
         minSdk 23
         targetSdk 33
-        versionCode 202612120
-        versionName '2026.12.12'
+        versionCode 202612300
+        versionName '2026.12.30'
 
 
         dataBinding{
