@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <Button
+            android:id="@+id/lotwSelectCertButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/lotw_cert_select" />
+
+        <TextView
+            android:id="@+id/lotwCertPathTextView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="4dp"
+            android:paddingBottom="8dp"
+            android:text="@string/lotw_cert_none" />
+
+        <EditText
+            android:id="@+id/lotwCertPasswordEdit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/lotw_cert_password"
+            android:inputType="textPassword" />
+
+        <EditText
+            android:id="@+id/lotwStationCallEdit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/lotw_station_call"
+            android:inputType="textCapCharacters" />
+
+        <EditText
+            android:id="@+id/lotwStationDxccEdit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/lotw_station_dxcc"
+            android:inputType="number" />
+
+        <EditText
+            android:id="@+id/lotwStationGridEdit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/lotw_station_grid"
+            android:inputType="textCapCharacters" />
+
+        <EditText
+            android:id="@+id/lotwStationItuzEdit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/lotw_station_ituz"
+            android:inputType="number" />
+
+        <EditText
+            android:id="@+id/lotwStationCqzEdit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/lotw_station_cqz"
+            android:inputType="number" />
+    </LinearLayout>
+</ScrollView>

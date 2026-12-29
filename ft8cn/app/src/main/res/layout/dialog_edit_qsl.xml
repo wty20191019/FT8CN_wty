@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <EditText
+            android:id="@+id/editQSLCall"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/edit_qsl_call"
+            android:inputType="textCapCharacters" />
+
+        <EditText
+            android:id="@+id/editQSLGrid"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/edit_qsl_grid"
+            android:inputType="textCapCharacters" />
+
+        <EditText
+            android:id="@+id/editQSLMode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/edit_qsl_mode"
+            android:inputType="textCapCharacters" />
+
+        <EditText
+            android:id="@+id/editQSLRstSent"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/edit_qsl_rst_sent"
+            android:inputType="text" />
+
+        <EditText
+            android:id="@+id/editQSLRstRcvd"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/edit_qsl_rst_rcvd"
+            android:inputType="text" />
+
+        <EditText
+            android:id="@+id/editQSLQsoDate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/edit_qsl_qso_date"
+            android:inputType="number" />
+
+        <EditText
+            android:id="@+id/editQSLTimeOn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/edit_qsl_time_on"
+            android:inputType="number" />
+
+        <EditText
+            android:id="@+id/editQSLQsoDateOff"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/edit_qsl_qso_date_off"
+            android:inputType="number" />
+
+        <EditText
+            android:id="@+id/editQSLTimeOff"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/edit_qsl_time_off"
+            android:inputType="number" />
+
+        <EditText
+            android:id="@+id/editQSLBand"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/edit_qsl_band"
+            android:inputType="text" />
+
+        <EditText
+            android:id="@+id/editQSLFreq"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/edit_qsl_freq"
+            android:inputType="numberDecimal" />
+
+        <EditText
+            android:id="@+id/editQSLStationCall"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/edit_qsl_station_call"
+            android:inputType="textCapCharacters" />
+
+        <EditText
+            android:id="@+id/editQSLMyGrid"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/edit_qsl_my_grid"
+            android:inputType="textCapCharacters" />
+
+        <EditText
+            android:id="@+id/editQSLComment"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/edit_qsl_comment"
+            android:inputType="textMultiLine" />
+    </LinearLayout>
+</ScrollView>

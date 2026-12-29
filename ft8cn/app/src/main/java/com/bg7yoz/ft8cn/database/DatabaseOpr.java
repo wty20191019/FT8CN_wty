@@ -211,6 +211,8 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                     , "isLotW_import INTEGER DEFAULT 0");
             alterTable(sqLiteDatabase, "QSLTable", "isLotW_QSL"
                     , "isLotW_QSL INTEGER DEFAULT 0");
+            alterTable(sqLiteDatabase, "QSLTable", "isLotW_uploaded"
+                    , "isLotW_uploaded INTEGER DEFAULT 0");
 
         } else {
             sqLiteDatabase.execSQL("CREATE TABLE QSLTable (\n" +
@@ -218,6 +220,7 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                     "isQSL INTEGER DEFAULT 0,\n" +//是否确认QSL
                     "isLotW_import INTEGER DEFAULT 0,\n" +//是否是lotw导入
                     "isLotW_QSL INTEGER DEFAULT 0,\n" +
+                    "isLotW_uploaded INTEGER DEFAULT 0,\n" +
 
 
                     "call TEXT,\n" +
@@ -733,6 +736,20 @@ public class DatabaseOpr extends SQLiteOpenHelper {
      */
     public void setQSLTableIsQSL(boolean isQSL, int id) {
         new SetQSLTableIsQSL(db, id, isQSL).execute();
+    }
+
+    /**
+     * 更新一条日志的全部可编辑字段
+     */
+    public void updateQSLRecord(QSLRecordStr record) {
+        new UpdateQSLRecord(db, record).execute();
+    }
+
+    /**
+     * 设置日志的 LoTW 上传状态
+     */
+    public void setQSLTableLotWUploaded(boolean uploaded, int id) {
+        new SetQSLTableLotWUploaded(db, id, uploaded).execute();
     }
 
     public void setQSLCallsignIsQSL(boolean isQSL, int id) {
@@ -1794,6 +1811,9 @@ public class DatabaseOpr extends SQLiteOpenHelper {
                 record.isQSL = cursor.getInt(cursor.getColumnIndex("isQSL")) == 1;
                 record.isLotW_import = cursor.getInt(cursor.getColumnIndex("isLotW_import")) == 1;
                 record.isLotW_QSL = cursor.getInt(cursor.getColumnIndex("isLotW_QSL")) == 1;
+                int lotwUploadedIndex = cursor.getColumnIndex("isLotW_uploaded");
+                record.isLotW_uploaded = lotwUploadedIndex >= 0
+                        && cursor.getInt(lotwUploadedIndex) == 1;
                 record.setGridsquare(cursor.getString(cursor.getColumnIndex("gridsquare")));
                 record.setMode(cursor.getString(cursor.getColumnIndex("mode")));
                 record.setRst_sent(cursor.getString(cursor.getColumnIndex("rst_sent")));
@@ -2014,6 +2034,90 @@ public class DatabaseOpr extends SQLiteOpenHelper {
         }
     }
 
+
+    /**
+     * 拆分 "YYYYMMDD-HHMMSS" 形式的时间字符串
+     */
+    static String[] splitQSLDateTime(String combined) {
+        String date = "";
+        String time = "";
+        if (combined != null) {
+            String s = combined.trim();
+            int sep = s.indexOf('-');
+            if (sep > 0) {
+                date = s.substring(0, sep).trim();
+                time = s.substring(sep + 1).trim();
+            } else if (s.length() > 8) {
+                date = s.substring(0, 8).trim();
+                time = s.substring(8).trim();
+            } else {
+                date = s;
+            }
+        }
+        return new String[]{date, time};
+    }
+
+    /**
+     * 更新一条日志的全部可编辑字段
+     */
+    static class UpdateQSLRecord extends AsyncTask<Void, Void, Void> {
+        private final SQLiteDatabase db;
+        private final QSLRecordStr record;
+
+        public UpdateQSLRecord(SQLiteDatabase db, QSLRecordStr record) {
+            this.db = db;
+            this.record = record;
+        }
+
+        @Override
+        protected Void doInBackground(Void... voids) {
+            String[] on = splitQSLDateTime(record.getTime_on());
+            String[] off = splitQSLDateTime(record.getTime_off());
+            db.execSQL("UPDATE QSLTable SET call=?,gridsquare=?,mode=?,rst_sent=?,rst_rcvd=?,"
+                            + "qso_date=?,time_on=?,qso_date_off=?,time_off=?,band=?,freq=?,"
+                            + "station_callsign=?,my_gridsquare=?,comment=? WHERE id=?",
+                    new Object[]{
+                            record.getCall(),
+                            record.getGridsquare(),
+                            record.getMode(),
+                            record.getRst_sent(),
+                            record.getRst_rcvd(),
+                            on[0],
+                            on[1],
+                            off[0],
+                            off[1],
+                            record.getBand(),
+                            record.getFreq(),
+                            record.getStation_callsign(),
+                            record.getMy_gridsquare(),
+                            record.getComment(),
+                            record.id
+                    });
+            return null;
+        }
+    }
+
+    /**
+     * 设置日志的 LoTW 上传状态
+     */
+    static class SetQSLTableLotWUploaded extends AsyncTask<Void, Void, Void> {
+        private final SQLiteDatabase db;
+        private final int id;
+        private final boolean uploaded;
+
+        public SetQSLTableLotWUploaded(SQLiteDatabase db, int id, boolean uploaded) {
+            this.db = db;
+            this.id = id;
+            this.uploaded = uploaded;
+        }
+
+        @Override
+        protected Void doInBackground(Void... voids) {
+            db.execSQL("UPDATE QSLTable SET isLotW_uploaded=? where id=?",
+                    new Object[]{uploaded ? "1" : "0", id});
+            return null;
+        }
+    }
 
     /**
      * 查询全部通联成功的呼号，以通联时的频段为条件

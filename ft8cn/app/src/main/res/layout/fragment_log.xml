@@ -24,13 +24,25 @@
 
 
             <ImageButton
+                android:id="@+id/lotwUploadImageButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/imagebutton_style"
+                android:contentDescription="@string/log_menu_lotw_upload"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                app:srcCompat="@drawable/ic_baseline_cloud_upload_24"
+                tools:ignore="SpeakableTextPresentCheck,TouchTargetSizeCheck" />
+
+            <ImageButton
                 android:id="@+id/exportImageButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/imagebutton_style"
                 android:contentDescription="@string/export"
                 app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintStart_toEndOf="@+id/lotwUploadImageButton"
                 app:layout_constraintTop_toTopOf="parent"
                 app:srcCompat="@drawable/ic_baseline_save_alt_24"
                 tools:ignore="SpeakableTextPresentCheck,TouchTargetSizeCheck" />

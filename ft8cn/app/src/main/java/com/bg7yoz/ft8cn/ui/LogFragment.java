@@ -10,13 +10,16 @@ import static android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE;
 
 import android.annotation.SuppressLint;
 import android.app.AlertDialog;
+import android.app.ProgressDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.net.Uri;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
@@ -26,10 +29,15 @@ import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.Observer;
 import androidx.navigation.fragment.NavHostFragment;
@@ -46,14 +54,24 @@ import com.bg7yoz.ft8cn.grid_tracker.GridTrackerMainActivity;
 import com.bg7yoz.ft8cn.html.LogHttpServer;
 import com.bg7yoz.ft8cn.log.LogCallsignAdapter;
 import com.bg7yoz.ft8cn.log.LogQSLAdapter;
+import com.bg7yoz.ft8cn.log.LoTWService;
+import com.bg7yoz.ft8cn.log.LoTWTq8Signer;
 import com.bg7yoz.ft8cn.log.OnQueryQSLCallsign;
 import com.bg7yoz.ft8cn.log.OnQueryQSLRecordCallsign;
 import com.bg7yoz.ft8cn.log.QSLCallsignRecord;
+import com.bg7yoz.ft8cn.log.QSLCommentUtil;
 import com.bg7yoz.ft8cn.log.QSLRecordStr;
 import com.bg7yoz.ft8cn.log.OnShareLogEvents;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
+import java.util.Locale;
 
 
 public class LogFragment extends Fragment {
@@ -66,6 +84,12 @@ public class LogFragment extends Fragment {
     private boolean loading = false;//防止滑动触发多次查询
     private int lastItemPosition;
     private ShareLogsProgressDialog dialog = null;//生成共享log的对话框
+
+    private static final int REQUEST_LOTW_CERT = 1001;
+    private AlertDialog lotwDialog;
+    private TextView lotwCertPathView;
+    private EditText lotwCertPasswordEdit;
+    private File lotwCertFile;
 
 
     public LogFragment() {
@@ -167,6 +191,14 @@ public class LogFragment extends Fragment {
             @Override
             public void onClick(View view) {
                 buildShareLogs();
+            }
+        });
+
+        //LoTW上传按钮：上传当前筛选条件下尚未上传的日志
+        binding.lotwUploadImageButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                requestLotwUploadForQuery();
             }
         });
 
@@ -303,6 +335,15 @@ public class LogFragment extends Fragment {
                     Intent intent = new Intent(requireContext(), GridTrackerMainActivity.class);
                     intent.putExtra("qslList", logQSLAdapter.getRecord(position));
                     startActivity(intent);
+                    break;
+                case 4:
+                    showEditQSLDialog(logQSLAdapter.getRecord(position), position);
+                    break;
+                case 5: {
+                    ArrayList<QSLRecordStr> one = new ArrayList<>();
+                    one.add(logQSLAdapter.getRecord(position));
+                    showLotwUploadDialog(one);
+                }
                     break;
 
             }
@@ -598,8 +639,449 @@ public class LogFragment extends Fragment {
                 + "." + (ipAddress >> 24 & 0xff));
     }
 
+    private static String[] splitDateTime(String combined) {
+        String date = "";
+        String time = "";
+        if (combined != null) {
+            String s = combined.trim();
+            int sep = s.indexOf('-');
+            if (sep > 0) {
+                date = s.substring(0, sep).trim();
+                time = s.substring(sep + 1).trim();
+            } else if (s.length() > 8) {
+                date = s.substring(0, 8).trim();
+                time = s.substring(8).trim();
+            } else {
+                date = s;
+            }
+        }
+        return new String[]{date, time};
+    }
+
+    /**
+     * 弹出编辑日志对话框，保存时在备注末尾追加“手动修改 + 时间”
+     */
+    private void showEditQSLDialog(final QSLRecordStr record, final int position) {
+        View view = LayoutInflater.from(requireContext())
+                .inflate(R.layout.dialog_edit_qsl, null);
+        final EditText call = (EditText) view.findViewById(R.id.editQSLCall);
+        final EditText grid = (EditText) view.findViewById(R.id.editQSLGrid);
+        final EditText mode = (EditText) view.findViewById(R.id.editQSLMode);
+        final EditText rstSent = (EditText) view.findViewById(R.id.editQSLRstSent);
+        final EditText rstRcvd = (EditText) view.findViewById(R.id.editQSLRstRcvd);
+        final EditText qsoDate = (EditText) view.findViewById(R.id.editQSLQsoDate);
+        final EditText timeOn = (EditText) view.findViewById(R.id.editQSLTimeOn);
+        final EditText qsoDateOff = (EditText) view.findViewById(R.id.editQSLQsoDateOff);
+        final EditText timeOff = (EditText) view.findViewById(R.id.editQSLTimeOff);
+        final EditText band = (EditText) view.findViewById(R.id.editQSLBand);
+        final EditText freq = (EditText) view.findViewById(R.id.editQSLFreq);
+        final EditText stationCall = (EditText) view.findViewById(R.id.editQSLStationCall);
+        final EditText myGrid = (EditText) view.findViewById(R.id.editQSLMyGrid);
+        final EditText comment = (EditText) view.findViewById(R.id.editQSLComment);
+
+        String[] on = splitDateTime(record.getTime_on());
+        String[] off = splitDateTime(record.getTime_off());
+        call.setText(record.getCall());
+        grid.setText(record.getGridsquare());
+        mode.setText(record.getMode());
+        rstSent.setText(record.getRst_sent());
+        rstRcvd.setText(record.getRst_rcvd());
+        qsoDate.setText(on[0]);
+        timeOn.setText(on[1]);
+        qsoDateOff.setText(off[0]);
+        timeOff.setText(off[1]);
+        band.setText(record.getBand());
+        freq.setText(record.getFreq());
+        stationCall.setText(record.getStation_callsign());
+        myGrid.setText(record.getMy_gridsquare());
+        comment.setText(record.getComment());
+
+        final AlertDialog dialog = new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.edit_qsl_title)
+                .setView(view)
+                .setPositiveButton(R.string.ok_confirmed, null)
+                .setNegativeButton(R.string.cancel, null)
+                .create();
+        dialog.setOnShowListener(new DialogInterface.OnShowListener() {
+            @Override
+            public void onShow(DialogInterface d) {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                        .setOnClickListener(new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                String newCall = call.getText().toString().trim();
+                                if (newCall.isEmpty()) {
+                                    Toast.makeText(requireContext(),
+                                            R.string.edit_qsl_call, Toast.LENGTH_SHORT).show();
+                                    return;
+                                }
+                                String date = qsoDate.getText().toString().trim();
+                                String tOn = timeOn.getText().toString().trim();
+                                String dateOff = qsoDateOff.getText().toString().trim();
+                                String tOff = timeOff.getText().toString().trim();
+
+                                record.setCall(newCall);
+                                record.setGridsquare(grid.getText().toString().trim());
+                                record.setMode(mode.getText().toString().trim());
+                                record.setRst_sent(rstSent.getText().toString().trim());
+                                record.setRst_rcvd(rstRcvd.getText().toString().trim());
+                                record.setTime_on(date + "-" + tOn);
+                                record.setTime_off(dateOff + "-" + tOff);
+                                record.setBand(band.getText().toString().trim());
+                                record.setFreq(freq.getText().toString().trim());
+                                record.setStation_callsign(stationCall.getText().toString().trim());
+                                record.setMy_gridsquare(myGrid.getText().toString().trim());
+                                record.setComment(QSLCommentUtil.appendManualModify(
+                                        comment.getText().toString()));
+                                mainViewModel.databaseOpr.updateQSLRecord(record);
+                                dialog.dismiss();
+                                if (position >= 0 && position < logQSLAdapter.getItemCount()) {
+                                    logQSLAdapter.notifyItemChanged(position);
+                                }
+                                queryByCallsign(mainViewModel.queryKey, 0);
+                            }
+                        });
+            }
+        });
+        dialog.show();
+    }
+
+    private SharedPreferences lotwPrefs() {
+        return requireContext().getSharedPreferences("lotw_config", Context.MODE_PRIVATE);
+    }
+
+    private void requestLotwUploadForQuery() {
+        mainViewModel.databaseOpr.getQSLRecordByCallsign(true, 0, mainViewModel.queryKey,
+                mainViewModel.queryFilter, new OnQueryQSLRecordCallsign() {
+                    @Override
+                    public void afterQuery(ArrayList<QSLRecordStr> records) {
+                        final ArrayList<QSLRecordStr> pending = new ArrayList<>();
+                        for (QSLRecordStr r : records) {
+                            if (!r.isLotW_uploaded && !r.isLotW_QSL) pending.add(r);
+                        }
+                        if (!isAdded()) return;
+                        requireActivity().runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (!isAdded()) return;
+                                if (pending.isEmpty()) {
+                                    Toast.makeText(requireContext(),
+                                            R.string.lotw_upload_no_records,
+                                            Toast.LENGTH_SHORT).show();
+                                } else {
+                                    showLotwUploadDialog(pending);
+                                }
+                            }
+                        });
+                    }
+                });
+    }
+
+    /**
+     * 弹出 LoTW 上传对话框：选择 .p12 证书、填写站点信息并上传
+     */
+    private void showLotwUploadDialog(final ArrayList<QSLRecordStr> records) {
+        View view = LayoutInflater.from(requireContext())
+                .inflate(R.layout.dialog_lotw_upload, null);
+        Button selectCert = (Button) view.findViewById(R.id.lotwSelectCertButton);
+        lotwCertPathView = (TextView) view.findViewById(R.id.lotwCertPathTextView);
+        lotwCertPasswordEdit = (EditText) view.findViewById(R.id.lotwCertPasswordEdit);
+        final EditText stationCall = (EditText) view.findViewById(R.id.lotwStationCallEdit);
+        final EditText stationDxcc = (EditText) view.findViewById(R.id.lotwStationDxccEdit);
+        final EditText stationGrid = (EditText) view.findViewById(R.id.lotwStationGridEdit);
+        final EditText stationItuz = (EditText) view.findViewById(R.id.lotwStationItuzEdit);
+        final EditText stationCqz = (EditText) view.findViewById(R.id.lotwStationCqzEdit);
+
+        SharedPreferences prefs = lotwPrefs();
+        String certPath = prefs.getString("cert_path", "");
+        if (!certPath.isEmpty() && new File(certPath).isFile()) {
+            lotwCertFile = new File(certPath);
+            lotwCertPathView.setText(lotwCertFile.getName());
+        } else {
+            lotwCertFile = null;
+            lotwCertPathView.setText(R.string.lotw_cert_none);
+        }
+        stationCall.setText(prefs.getString("station_call",
+                records.isEmpty() ? "" : records.get(0).getStation_callsign()));
+        stationDxcc.setText(prefs.getString("station_dxcc", ""));
+        stationGrid.setText(prefs.getString("station_grid",
+                records.isEmpty() ? "" : records.get(0).getMy_gridsquare()));
+        stationItuz.setText(prefs.getString("station_ituz", ""));
+        stationCqz.setText(prefs.getString("station_cqz", ""));
+        lotwCertPasswordEdit.setText("");
+
+        selectCert.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("*/*");
+                startActivityForResult(intent, REQUEST_LOTW_CERT);
+            }
+        });
+
+        lotwDialog = new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.lotw_upload_title)
+                .setView(view)
+                .setPositiveButton(R.string.lotw_upload_button, null)
+                .setNeutralButton(R.string.lotw_export_button, null)
+                .setNegativeButton(R.string.cancel, null)
+                .create();
+        lotwDialog.setOnShowListener(new DialogInterface.OnShowListener() {
+            @Override
+            public void onShow(DialogInterface d) {
+                lotwDialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                        .setOnClickListener(new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                if (!checkLotwDialogInput()) return;
+                                String password = lotwCertPasswordEdit.getText().toString();
+                                LoTWTq8Signer.Station station = collectLotwStation(
+                                        stationCall, stationDxcc, stationGrid,
+                                        stationItuz, stationCqz);
+                                lotwDialog.dismiss();
+                                uploadRecordsToLotw(records, lotwCertFile, password, station);
+                            }
+                        });
+                lotwDialog.getButton(AlertDialog.BUTTON_NEUTRAL)
+                        .setOnClickListener(new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                if (!checkLotwDialogInput()) return;
+                                String password = lotwCertPasswordEdit.getText().toString();
+                                LoTWTq8Signer.Station station = collectLotwStation(
+                                        stationCall, stationDxcc, stationGrid,
+                                        stationItuz, stationCqz);
+                                lotwDialog.dismiss();
+                                exportTq8(records, lotwCertFile, password, station);
+                            }
+                        });
+            }
+        });
+        lotwDialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(DialogInterface dialog) {
+                lotwDialog = null;
+                lotwCertPathView = null;
+                lotwCertPasswordEdit = null;
+            }
+        });
+        lotwDialog.show();
+    }
+
+    @Override
+    public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_LOTW_CERT && resultCode == android.app.Activity.RESULT_OK
+                && data != null && data.getData() != null) {
+            Uri uri = data.getData();
+            try {
+                InputStream in = requireContext().getContentResolver().openInputStream(uri);
+                if (in == null) throw new Exception("无法打开证书文件");
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+                in.close();
+                File dir = new File(requireContext().getFilesDir(), "lotw");
+                if (!dir.exists()) dir.mkdirs();
+                File out = new File(dir, "cert.p12");
+                FileOutputStream fos = new FileOutputStream(out);
+                fos.write(bos.toByteArray());
+                fos.close();
+                lotwCertFile = out;
+                lotwPrefs().edit().putString("cert_path", out.getAbsolutePath()).apply();
+                if (lotwCertPathView != null) lotwCertPathView.setText(out.getName());
+                Toast.makeText(requireContext(), R.string.lotw_cert_select,
+                        Toast.LENGTH_SHORT).show();
+            } catch (Exception e) {
+                Toast.makeText(requireContext(), e.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    private static byte[] readFileBytes(File file) throws Exception {
+        FileInputStream in = new FileInputStream(file);
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        byte[] buf = new byte[4096];
+        int n;
+        while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+        in.close();
+        return bos.toByteArray();
+    }
+
+    private boolean checkLotwDialogInput() {
+        if (lotwCertFile == null || !lotwCertFile.isFile()) {
+            Toast.makeText(requireContext(), R.string.lotw_upload_need_cert,
+                    Toast.LENGTH_SHORT).show();
+            return false;
+        }
+        return true;
+    }
+
+    private LoTWTq8Signer.Station collectLotwStation(EditText stationCall,
+                                                      EditText stationDxcc,
+                                                      EditText stationGrid,
+                                                      EditText stationItuz,
+                                                      EditText stationCqz) {
+        LoTWTq8Signer.Station station = new LoTWTq8Signer.Station();
+        station.call = stationCall.getText().toString().trim();
+        station.dxcc = stationDxcc.getText().toString().trim();
+        station.grid = stationGrid.getText().toString().trim();
+        station.ituz = stationItuz.getText().toString().trim();
+        station.cqz = stationCqz.getText().toString().trim();
+        lotwPrefs().edit()
+                .putString("station_call", station.call)
+                .putString("station_dxcc", station.dxcc)
+                .putString("station_grid", station.grid)
+                .putString("station_ituz", station.ituz)
+                .putString("station_cqz", station.cqz)
+                .apply();
+        return station;
+    }
+
+    /**
+     * 只导出 .tq8 文件，不直接上传 LoTW
+     */
+    private void exportTq8(final ArrayList<QSLRecordStr> records,
+                           final File certFile, final String password,
+                           final LoTWTq8Signer.Station station) {
+        final ProgressDialog progress = new ProgressDialog(requireContext());
+        progress.setMessage(GeneralVariables.getStringFromResource(R.string.lotw_upload_running));
+        progress.setCancelable(false);
+        progress.show();
+        final Context appContext = requireContext().getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String error = null;
+                File outFile = null;
+                try {
+                    byte[] p12 = readFileBytes(certFile);
+                    LoTWTq8Signer.Result result = LoTWTq8Signer.buildTq8(
+                            records, p12, password, station);
+                    File dir = appContext.getExternalFilesDir(null);
+                    if (dir == null) dir = appContext.getFilesDir();
+                    if (!dir.exists()) dir.mkdirs();
+                    String name = "FT8CN_LoTW_"
+                            + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+                            .format(new Date()) + ".tq8";
+                    outFile = new File(dir, name);
+                    FileOutputStream fos = new FileOutputStream(outFile);
+                    fos.write(result.tq8);
+                    fos.close();
+                } catch (Throwable e) {
+                    error = e.getMessage() == null ? e.toString() : e.getMessage();
+                }
+                final String finalError = error;
+                final File finalFile = outFile;
+                if (!isAdded()) return;
+                requireActivity().runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!isAdded()) return;
+                        if (progress.isShowing()) progress.dismiss();
+                        if (finalFile != null) {
+                            try {
+                                Intent share = new Intent(Intent.ACTION_SEND);
+                                Uri uri = FileProvider.getUriForFile(
+                                        requireContext().getApplicationContext(),
+                                        "com.bg7yoz.ft8cn.fileprovider", finalFile);
+                                share.setType("application/octet-stream");
+                                share.putExtra(Intent.EXTRA_STREAM, uri);
+                                share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                startActivity(Intent.createChooser(share,
+                                        GeneralVariables.getStringFromResource(
+                                                R.string.lotw_export_title)));
+                            } catch (Exception e) {
+                                Toast.makeText(requireContext(), finalFile.getAbsolutePath(),
+                                        Toast.LENGTH_LONG).show();
+                            }
+                        } else {
+                            Toast.makeText(requireContext(),
+                                    String.format(Locale.US,
+                                            GeneralVariables.getStringFromResource(
+                                                    R.string.lotw_export_failed),
+                                            finalError == null ? "" : finalError),
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void uploadRecordsToLotw(final ArrayList<QSLRecordStr> records,
+                                     final File certFile, final String password,
+                                     final LoTWTq8Signer.Station station) {
+        final ProgressDialog progress = new ProgressDialog(requireContext());
+        progress.setMessage(GeneralVariables.getStringFromResource(R.string.lotw_upload_running));
+        progress.setCancelable(false);
+        progress.show();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String error = null;
+                int count = 0;
+                boolean accepted = false;
+                String message = "";
+                try {
+                    byte[] p12 = readFileBytes(certFile);
+                    LoTWTq8Signer.Result signResult =
+                            LoTWTq8Signer.buildTq8(records, p12, password, station);
+                    count = signResult.count;
+                    LoTWService.UploadResult uploadResult =
+                            LoTWService.upload(signResult.tq8);
+                    accepted = uploadResult.accepted;
+                    message = uploadResult.message;
+                    if (accepted) {
+                        for (QSLRecordStr r : records) {
+                            r.isLotW_uploaded = true;
+                            mainViewModel.databaseOpr.setQSLTableLotWUploaded(true, r.id);
+                        }
+                    }
+                } catch (Throwable e) {
+                    error = e.getMessage() == null ? e.toString() : e.getMessage();
+                }
+                final String finalError = error;
+                final boolean finalAccepted = accepted;
+                final int finalCount = count;
+                final String finalMessage = message;
+                if (!isAdded()) return;
+                requireActivity().runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!isAdded()) return;
+                        if (progress.isShowing()) progress.dismiss();
+                        if (finalAccepted) {
+                            Toast.makeText(requireContext(),
+                                    String.format(Locale.US,
+                                            GeneralVariables.getStringFromResource(
+                                                    R.string.lotw_upload_success),
+                                            finalCount),
+                                    Toast.LENGTH_LONG).show();
+                            queryByCallsign(mainViewModel.queryKey, 0);
+                        } else {
+                            String reason = finalError != null ? finalError : finalMessage;
+                            Toast.makeText(requireContext(),
+                                    String.format(Locale.US,
+                                            GeneralVariables.getStringFromResource(
+                                                    R.string.lotw_upload_failed),
+                                            reason == null ? "" : reason),
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    }
+                });
+            }
+        }).start();
+    }
+
     @Override
     public void onDestroyView() {
+        if (lotwDialog != null) {
+            lotwDialog.dismiss();
+            lotwDialog = null;
+        }
         if (binding != null) {
             binding.logRecyclerView.setAdapter(null);
         }

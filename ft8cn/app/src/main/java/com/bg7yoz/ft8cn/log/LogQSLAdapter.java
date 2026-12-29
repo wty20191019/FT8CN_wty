@@ -142,6 +142,12 @@ public class LogQSLAdapter extends RecyclerView.Adapter<LogQSLAdapter.LogQSLItem
             holder.logIsQSLTextView.setTextColor(context.getResources().getColor(
                     R.color.is_not_qsl_text_color));
         }
+        if (holder.record.isLotW_uploaded) {
+            holder.logIsQSLTextView.setText(GeneralVariables.getStringFromResource(
+                    R.string.qsl_lotw_uploaded) + " · " + holder.logIsQSLTextView.getText());
+            holder.logIsQSLTextView.setTextColor(context.getResources().getColor(
+                    R.color.is_qsl_text_color));
+        }
 
         //查呼号的位置
         if (holder.record.where == null) {
@@ -234,6 +240,12 @@ public class LogQSLAdapter extends RecyclerView.Adapter<LogQSLAdapter.LogQSLItem
                                         , GeneralVariables.getStringFromResource(R.string.log_menu_location))
                                 .setActionView(view);
                     }
+                    contextMenu.add(0, 4, 0
+                                    , GeneralVariables.getStringFromResource(R.string.log_menu_edit))
+                            .setActionView(view);
+                    contextMenu.add(0, 5, 0
+                                    , GeneralVariables.getStringFromResource(R.string.log_menu_lotw_upload))
+                            .setActionView(view);
                 }
             });
         }
