@@ -114,7 +114,8 @@ static int is_valid_row(const struct MfskDecode *row) {
     return 1;
 }
 
-// 新增的结构化字段：i3/n3、呼号、附加信息、报告、网格。
+// 新增的结构化字段：i3/n3、呼号、附加信息、报告、网格，以及特殊报文
+// 专用的 dx_call_to2/r_flag/rtty_tu/rtty_state/arrl_class/arrl_rac/eu_serial。
 // 由 mfsk-ffi 从同一行 77 bit 载荷解析，JNI 不再让 Java 猜报文结构。
 
 static jobjectArray rows_to_java(JNIEnv *env, const struct MfskDecodeSession *session,
@@ -150,7 +151,8 @@ static jobjectArray rows_to_java(JNIEnv *env, const struct MfskDecodeSession *se
                 fields[0] = '\0';
             }
         }
-        const char *structured = fields[0] != '\0' ? fields : "-1\t-1\t\t\t\t-100\t";
+        const char *structured = fields[0] != '\0' ? fields
+            : "-1\t-1\t\t\t\t-100\t\t\t0\t0\t\t\t\t0";
 
         char line[1024];
         int written = snprintf(line, sizeof(line),

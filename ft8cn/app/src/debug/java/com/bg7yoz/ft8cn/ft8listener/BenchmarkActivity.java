@@ -250,6 +250,20 @@ public class BenchmarkActivity extends Activity {
                     for (String e : expected) {
                         if (!uniqueGot.contains(e)) logLine("MISS " + e);
                     }
+                    if (getIntent().getBooleanExtra("fields", false)) {
+                        for (Ft8Message msg : messages) {
+                            logLine(String.format(Locale.US,
+                                    "FIELD i3=%d n3=%d to=%s from=%s extra=%s"
+                                            + " report=%d grid=%s dxTo2=%s r=%d tu=%d"
+                                            + " rttyState=%s arrlClass=%s arrlRac=%s"
+                                            + " euSerial=%d text=%s",
+                                    msg.i3, msg.n3, msg.callsignTo, msg.callsignFrom,
+                                    msg.extraInfo, msg.report, msg.maidenGrid,
+                                    msg.dx_call_to2, msg.r_flag, msg.rtty_tu,
+                                    msg.rtty_state, msg.arrl_class, msg.arrl_rac,
+                                    msg.eu_serial, msg.getMessageText()));
+                        }
+                    }
                     if (dumpRaw && mode.startsWith(MODE_WSJTX)) {
                         dumpWsjtxRaw(audio, mode.equals(MODE_WSJTX_DEEP)
                                 || mode.equals(MODE_WSJTX_DEEP_PARALLEL));
