@@ -23,16 +23,24 @@
             app:layout_constraintTop_toTopOf="parent">
 
 
-            <ImageButton
+            <TextView
                 android:id="@+id/lotwUploadImageButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/imagebutton_style"
                 android:contentDescription="@string/log_menu_lotw_upload"
+                android:gravity="center"
+                android:paddingLeft="6dp"
+                android:paddingTop="8dp"
+                android:paddingRight="6dp"
+                android:paddingBottom="8dp"
+                android:text="@string/lotw_button_label"
+                android:textColor="@color/bar_text_view_color"
+                android:textSize="11sp"
+                android:textStyle="bold"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent"
-                app:srcCompat="@drawable/ic_baseline_cloud_upload_24"
                 tools:ignore="SpeakableTextPresentCheck,TouchTargetSizeCheck" />
 
             <ImageButton

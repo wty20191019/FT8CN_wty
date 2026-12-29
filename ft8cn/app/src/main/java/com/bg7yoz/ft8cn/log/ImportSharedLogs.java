@@ -45,6 +45,10 @@ public class ImportSharedLogs {
     }
 
     public String getLogBody() {
+        return getLogBody(fileContext);
+    }
+
+    public static String getLogBody(String fileContext) {
         String[] temp = fileContext.split("[<][Ee][Oo][Hh][>]");
         if (temp.length > 1) {
             return temp[temp.length - 1];
@@ -59,7 +63,11 @@ public class ImportSharedLogs {
      * @return 记录列表。ArrayList
      */
     public ArrayList<HashMap<String, String>> getLogRecords() {
-        String[] temp = getLogBody().split("[<][Ee][Oo][Rr][>]");//拆解出每个记录的原始内容
+        return parseRecords(fileContext);
+    }
+
+    public static ArrayList<HashMap<String, String>> parseRecords(String fileContext) {
+        String[] temp = getLogBody(fileContext).split("[<][Ee][Oo][Rr][>]");//拆解出每个记录的原始内容
         ArrayList<HashMap<String, String>> records = new ArrayList<>();
         int count = 0;//解析计数器
         for (String s : temp) {//对每一个原始记录内容做拆解

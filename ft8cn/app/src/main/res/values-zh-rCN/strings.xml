@@ -452,6 +452,17 @@
     <string name="lotw_select_logs_title">选择要上传到 LoTW 的日志</string>
     <string name="lotw_selected_none">请至少选择一条日志</string>
     <string name="lotw_uploaded_mark"> 【已上传】</string>
+    <string name="lotw_button_label">LOTW</string>
+    <string name="lotw_manage_title">LoTW 管理</string>
+    <string name="lotw_menu_upload">上传日志到 LoTW</string>
+    <string name="lotw_menu_pull_qsl">拉取 LoTW 确认状态</string>
+    <string name="lotw_menu_pull_all">拉取 LoTW 全部日志</string>
+    <string name="lotw_web_username">LoTW 网站用户名</string>
+    <string name="lotw_web_password">LoTW 网站密码</string>
+    <string name="lotw_pull_running">正在从 LoTW 拉取…</string>
+    <string name="lotw_pull_success">LoTW 拉取完成：%1$d 条</string>
+    <string name="lotw_pull_failed">LoTW 拉取失败：%1$s</string>
+    <string name="lotw_need_web_config">请先在设置页填写 LoTW 用户名和密码</string>
     <string name="tracker_query_qso_info">正在查询QSO日志数据…</string>
     <string name="html_callsign_grid_total">合计：%d</string>
     <string name="html_message_page_count">总页数：%d</string>

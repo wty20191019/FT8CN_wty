@@ -1204,14 +1204,15 @@ public class DatabaseOpr extends SQLiteOpenHelper {
 
 
         if (!checkIsQSL(record)) {//如果不存在日志数据就添加
-            querySQL = "INSERT INTO QSLTable(call, isQSL,isLotW_import,isLotW_QSL,gridsquare, mode, rst_sent, rst_rcvd, qso_date, " +
+            querySQL = "INSERT INTO QSLTable(call, isQSL,isLotW_import,isLotW_QSL,isLotW_uploaded,gridsquare, mode, rst_sent, rst_rcvd, qso_date, " +
                     "time_on, qso_date_off, time_off, band, freq, station_callsign, my_gridsquare," +
-                    "comment)VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+                    "comment)VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
 
             db.execSQL(querySQL, new String[]{record.getToCallsign()
                     , String.valueOf(record.isQSL ? 1 : 0)
                     , String.valueOf(record.isLotW_import ? 1 : 0)
                     , String.valueOf(record.isLotW_QSL ? 1 : 0)
+                    , String.valueOf(record.isLotW_uploaded ? 1 : 0)
                     , record.getToMaidenGrid()
                     , record.getMode()
                     , String.valueOf(record.getSendReport())
@@ -1249,6 +1250,14 @@ public class DatabaseOpr extends SQLiteOpenHelper {
             }
             if (record.isLotW_QSL) {
                 db.execSQL("UPDATE  QSLTable  SET isLotW_QSL=? " +
+                                " WHERE (call=?) and (qso_date=?) and(time_on=?) and(mode=?)"
+                        , new Object[]{1, record.getToCallsign()
+                                , record.getQso_date()
+                                , record.getTime_on()
+                                , record.getMode()});
+            }
+            if (record.isLotW_uploaded) {
+                db.execSQL("UPDATE  QSLTable  SET isLotW_uploaded=? " +
                                 " WHERE (call=?) and (qso_date=?) and(time_on=?) and(mode=?)"
                         , new Object[]{1, record.getToCallsign()
                                 , record.getQso_date()

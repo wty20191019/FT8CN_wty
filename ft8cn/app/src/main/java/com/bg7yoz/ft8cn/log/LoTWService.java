@@ -7,6 +7,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -85,6 +86,43 @@ public class LoTWService {
             result.message = "HTTP " + code;
         }
         return result;
+    }
+
+    /**
+     * 从 LoTW 拉取 ADIF 日志。
+     *
+     * @param qslOnly true=只拉取已确认的 QSL；false=拉取已上传的全部 QSO
+     */
+    public static String downloadAdif(String username, String password,
+                                      boolean qslOnly) throws Exception {
+        if (username == null || username.trim().isEmpty()
+                || password == null || password.isEmpty()) {
+            throw new Exception("LoTW 用户名或密码为空");
+        }
+        String query = "login=" + URLEncoder.encode(username.trim(), "UTF-8")
+                + "&password=" + URLEncoder.encode(password, "UTF-8")
+                + "&qso_query=1&qso_withown=yes"
+                + "&qso_qsl=" + (qslOnly ? "yes" : "no")
+                + (qslOnly ? "&qso_qslsince=1970-01-01"
+                : "&qso_qsorxsince=1970-01-01");
+        URL url = new URL("https://lotw.arrl.org/lotwuser/lotwreport.adi?" + query);
+        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+        conn.setRequestMethod("GET");
+        conn.setConnectTimeout(30000);
+        conn.setReadTimeout(120000);
+        conn.setRequestProperty("User-Agent", "FT8CN LoTW Pull");
+        int code = conn.getResponseCode();
+        InputStream in = code >= 200 && code < 300
+                ? conn.getInputStream() : conn.getErrorStream();
+        String body = readAll(in);
+        conn.disconnect();
+        if (body == null || !body.toLowerCase(Locale.US).contains("<eoh>")) {
+            String msg = body == null ? "HTTP " + code
+                    : body.replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ").trim();
+            if (msg.length() > 300) msg = msg.substring(0, 300);
+            throw new Exception(msg.isEmpty() ? "HTTP " + code : msg);
+        }
+        return body;
     }
 
     private static String readAll(InputStream in) throws Exception {

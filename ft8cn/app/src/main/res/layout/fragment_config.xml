@@ -2118,6 +2118,32 @@
                             android:textSize="16sp" />
 
                         <EditText
+                            android:id="@+id/lotwWebUsernameEdit"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/editor_style"
+                            android:hint="@string/lotw_web_username"
+                            android:importantForAutofill="no"
+                            android:inputType="text"
+                            android:minHeight="14dp"
+                            android:textColor="@color/text_view_color"
+                            android:textSize="16sp" />
+
+                        <EditText
+                            android:id="@+id/lotwWebPasswordEdit"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/editor_style"
+                            android:hint="@string/lotw_web_password"
+                            android:importantForAutofill="no"
+                            android:inputType="textPassword"
+                            android:minHeight="14dp"
+                            android:textColor="@color/text_view_color"
+                            android:textSize="16sp" />
+
+                        <EditText
                             android:id="@+id/lotwStationCallEdit"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"

@@ -52,6 +52,7 @@ import com.bg7yoz.ft8cn.log.ShareLogs;
 import com.bg7yoz.ft8cn.databinding.FragmentLogBinding;
 import com.bg7yoz.ft8cn.grid_tracker.GridTrackerMainActivity;
 import com.bg7yoz.ft8cn.html.LogHttpServer;
+import com.bg7yoz.ft8cn.log.ImportSharedLogs;
 import com.bg7yoz.ft8cn.log.LogCallsignAdapter;
 import com.bg7yoz.ft8cn.log.LogQSLAdapter;
 import com.bg7yoz.ft8cn.log.LoTWService;
@@ -60,6 +61,7 @@ import com.bg7yoz.ft8cn.log.OnQueryQSLCallsign;
 import com.bg7yoz.ft8cn.log.OnQueryQSLRecordCallsign;
 import com.bg7yoz.ft8cn.log.QSLCallsignRecord;
 import com.bg7yoz.ft8cn.log.QSLCommentUtil;
+import com.bg7yoz.ft8cn.log.QSLRecord;
 import com.bg7yoz.ft8cn.log.QSLRecordStr;
 import com.bg7yoz.ft8cn.log.OnShareLogEvents;
 
@@ -71,6 +73,7 @@ import java.io.InputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.Locale;
 
 
@@ -190,11 +193,11 @@ public class LogFragment extends Fragment {
             }
         });
 
-        //LoTW上传按钮：上传当前筛选条件下尚未上传的日志
+        //LoTW管理按钮：上传/拉取确认状态/拉取全部日志
         binding.lotwUploadImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                requestLotwUploadForQuery();
+                showLotwManageDialog();
             }
         });
 
@@ -743,6 +746,95 @@ public class LogFragment extends Fragment {
 
     private SharedPreferences lotwPrefs() {
         return requireContext().getSharedPreferences("lotw_config", Context.MODE_PRIVATE);
+    }
+
+    private void showLotwManageDialog() {
+        String[] items = new String[]{
+                GeneralVariables.getStringFromResource(R.string.lotw_menu_upload),
+                GeneralVariables.getStringFromResource(R.string.lotw_menu_pull_qsl),
+                GeneralVariables.getStringFromResource(R.string.lotw_menu_pull_all)
+        };
+        new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.lotw_manage_title)
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        if (which == 0) {
+                            requestLotwUploadForQuery();
+                        } else if (which == 1) {
+                            pullLotwData(true);
+                        } else if (which == 2) {
+                            pullLotwData(false);
+                        }
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    /**
+     * 从 LoTW 拉取 ADIF 并更新本地日志
+     *
+     * @param qslOnly true=只拉取确认状态；false=拉取全部日志
+     */
+    private void pullLotwData(final boolean qslOnly) {
+        final SharedPreferences prefs = lotwPrefs();
+        final String username = prefs.getString("web_username", "").trim();
+        final String password = prefs.getString("web_password", "");
+        if (username.isEmpty() || password.isEmpty()) {
+            Toast.makeText(requireContext(), R.string.lotw_need_web_config,
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        final ProgressDialog progress = new ProgressDialog(requireContext());
+        progress.setMessage(GeneralVariables.getStringFromResource(R.string.lotw_pull_running));
+        progress.setCancelable(false);
+        progress.show();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String error = null;
+                int count = 0;
+                try {
+                    String adif = LoTWService.downloadAdif(username, password, qslOnly);
+                    ArrayList<HashMap<String, String>> records =
+                            ImportSharedLogs.parseRecords(adif);
+                    for (HashMap<String, String> map : records) {
+                        try {
+                            QSLRecord qslRecord = new QSLRecord(map);
+                            qslRecord.isLotW_uploaded = true;
+                            mainViewModel.databaseOpr.doInsertQSLData(qslRecord, null);
+                            count++;
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                } catch (Throwable e) {
+                    error = e.getMessage() == null ? e.toString() : e.getMessage();
+                }
+                final String finalError = error;
+                final int finalCount = count;
+                if (!isAdded()) return;
+                requireActivity().runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!isAdded()) return;
+                        if (progress.isShowing()) progress.dismiss();
+                        if (finalError == null) {
+                            Toast.makeText(requireContext(), String.format(Locale.US,
+                                    GeneralVariables.getStringFromResource(
+                                            R.string.lotw_pull_success),
+                                    finalCount), Toast.LENGTH_LONG).show();
+                            queryByCallsign(mainViewModel.queryKey, 0);
+                        } else {
+                            Toast.makeText(requireContext(), String.format(Locale.US,
+                                    GeneralVariables.getStringFromResource(
+                                            R.string.lotw_pull_failed),
+                                    finalError), Toast.LENGTH_LONG).show();
+                        }
+                    }
+                });
+            }
+        }).start();
     }
 
     private void requestLotwUploadForQuery() {

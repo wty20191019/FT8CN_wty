@@ -460,6 +460,17 @@
     <string name="lotw_select_logs_title">Select logs to upload to LoTW</string>
     <string name="lotw_selected_none">Please select at least one log</string>
     <string name="lotw_uploaded_mark"> [uploaded]</string>
+    <string name="lotw_button_label">LOTW</string>
+    <string name="lotw_manage_title">LoTW Management</string>
+    <string name="lotw_menu_upload">Upload logs to LoTW</string>
+    <string name="lotw_menu_pull_qsl">Pull LoTW confirmations</string>
+    <string name="lotw_menu_pull_all">Pull all LoTW logs</string>
+    <string name="lotw_web_username">LoTW website username</string>
+    <string name="lotw_web_password">LoTW website password</string>
+    <string name="lotw_pull_running">Pulling from LoTW…</string>
+    <string name="lotw_pull_success">Pulled %1$d records from LoTW</string>
+    <string name="lotw_pull_failed">LoTW pull failed: %1$s</string>
+    <string name="lotw_need_web_config">Please set LoTW website username and password in Settings</string>
     <string name="tracker_query_qso_info">Querying QSO data…</string>
     <string name="html_callsign_grid_total">Total : %d</string>
     <string name="html_message_page_count">Page count : %d</string>

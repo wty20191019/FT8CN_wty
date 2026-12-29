@@ -490,6 +490,8 @@ public class ConfigFragment extends Fragment {
 
         // LoTW 配置
         bindLotwPref(binding.lotwCertPasswordEdit, "cert_password", "");
+        bindLotwPref(binding.lotwWebUsernameEdit, "web_username", "");
+        bindLotwPref(binding.lotwWebPasswordEdit, "web_password", "");
         bindLotwPref(binding.lotwStationCallEdit, "station_call", GeneralVariables.myCallsign);
         bindLotwPref(binding.lotwStationDxccEdit, "station_dxcc", "");
         bindLotwPref(binding.lotwStationGridEdit, "station_grid",
