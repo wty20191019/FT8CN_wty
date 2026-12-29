@@ -776,7 +776,8 @@ public class LogFragment extends Fragment {
         String[] items = new String[records.size()];
         for (int i = 0; i < records.size(); i++) {
             QSLRecordStr r = records.get(i);
-            checked[i] = !r.isLotW_uploaded && !r.isLotW_QSL;
+            // 默认全部不勾选，由用户自己选择要上传的日志
+            checked[i] = false;
             items[i] = r.getCall() + "  " + r.getTime_on() + "  "
                     + r.getBand() + " " + r.getMode()
                     + (r.isLotW_uploaded ? GeneralVariables.getStringFromResource(
