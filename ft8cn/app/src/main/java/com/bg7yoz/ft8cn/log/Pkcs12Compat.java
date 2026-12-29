@@ -207,7 +207,8 @@ public class Pkcs12Compat {
             idx++;
         }
         String prf = "HmacSHA1";
-        if (idx < kp.children.size() && kp.children.get(idx).tag == 0x30) {
+        // AlgorithmIdentifier 是 SEQUENCE，DER 的 tag 数值为 0x10（不含 constructed 位）
+        if (idx < kp.children.size() && kp.children.get(idx).tag == 0x10) {
             String prfOid = derOid(kp.children.get(idx).children.get(0));
             if (OID_HMAC_SHA256.equals(prfOid)) prf = "HmacSHA256";
             else if (OID_HMAC_SHA1.equals(prfOid)) prf = "HmacSHA1";
