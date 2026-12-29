@@ -145,8 +145,14 @@ public class LogQSLAdapter extends RecyclerView.Adapter<LogQSLAdapter.LogQSLItem
         if (holder.record.isLotW_uploaded) {
             holder.logIsQSLTextView.setText(GeneralVariables.getStringFromResource(
                     R.string.qsl_lotw_uploaded) + " · " + holder.logIsQSLTextView.getText());
-            holder.logIsQSLTextView.setTextColor(context.getResources().getColor(
-                    R.color.is_qsl_text_color));
+            // 已上传但尚未确认的日志用黄色与已确认的绿色区分
+            if (holder.record.isQSL || holder.record.isLotW_QSL) {
+                holder.logIsQSLTextView.setTextColor(context.getResources().getColor(
+                        R.color.is_qsl_text_color));
+            } else {
+                holder.logIsQSLTextView.setTextColor(context.getResources().getColor(
+                        R.color.is_lotw_uploaded_text_color));
+            }
         }
 
         //查呼号的位置

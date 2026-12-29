@@ -6,6 +6,7 @@
     <color name="transmitLayout_background">#C65000C0</color>
     <color name="is_not_qsl_text_color">#D60000</color>
     <color name="is_qsl_text_color">#1DBD00</color>
+    <color name="is_lotw_uploaded_text_color">#FFC107</color>
     <color name="fromcall_is_qso_text_color">#A3BCFB</color>
 
 

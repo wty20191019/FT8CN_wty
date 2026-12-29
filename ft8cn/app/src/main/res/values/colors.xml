@@ -43,6 +43,7 @@
 
     <color name="is_not_qsl_text_color">#FF3A3A</color>
     <color name="is_qsl_text_color">#106800</color>
+    <color name="is_lotw_uploaded_text_color">#B58200</color>
     <color name="progresss_bar_back_color">#000000</color>
 
     <color name="text_view_color">#636363</color>
