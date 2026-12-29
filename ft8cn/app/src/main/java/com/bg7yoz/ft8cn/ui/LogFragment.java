@@ -735,9 +735,8 @@ public class LogFragment extends Fragment {
                                         comment.getText().toString()));
                                 mainViewModel.databaseOpr.updateQSLRecord(record);
                                 dialog.dismiss();
-                                if (position >= 0 && position < logQSLAdapter.getItemCount()) {
-                                    logQSLAdapter.notifyItemChanged(position);
-                                }
+                                // 统一通过重新查询刷新列表，避免同时 notifyItemChanged
+                                // 与 clearRecords 导致 RecyclerView 的 holder 位置不一致
                                 queryByCallsign(mainViewModel.queryKey, 0);
                             }
                         });
