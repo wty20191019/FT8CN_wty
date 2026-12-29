@@ -62,6 +62,30 @@ public class LoTWTq8Signer {
      * 读取 .p12 证书中的私钥和证书
      */
     private static KeyEntry loadKeyEntry(byte[] p12, String password) throws Exception {
+        if (password != null && !password.isEmpty()) {
+            try {
+                return loadKeyEntryKeyStore(p12, password);
+            } catch (Exception ignored) {
+                // 再尝试兼容解析器
+            }
+        }
+        try {
+            Pkcs12Compat.KeyMaterial km = Pkcs12Compat.load(p12,
+                    password == null ? "" : password);
+            KeyEntry entry = new KeyEntry();
+            entry.key = km.key;
+            entry.cert = km.cert;
+            return entry;
+        } catch (Exception fallbackError) {
+            try {
+                return loadKeyEntryKeyStore(p12, password == null ? "" : password);
+            } catch (Exception ignored) {
+                throw fallbackError;
+            }
+        }
+    }
+
+    private static KeyEntry loadKeyEntryKeyStore(byte[] p12, String password) throws Exception {
         char[] pwd = password == null ? new char[0] : password.toCharArray();
         KeyStore ks = KeyStore.getInstance("PKCS12");
         ks.load(new ByteArrayInputStream(p12), pwd);
