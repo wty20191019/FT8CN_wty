@@ -463,6 +463,13 @@
     <string name="lotw_pull_success">LoTW 拉取完成：%1$d 条</string>
     <string name="lotw_pull_failed">LoTW 拉取失败：%1$s</string>
     <string name="lotw_need_web_config">请先在设置页填写 LoTW 用户名和密码</string>
+    <string name="lotw_start_date">开始日期</string>
+    <string name="lotw_end_date">结束日期</string>
+    <string name="lotw_clear_date">清除范围</string>
+    <string name="lotw_range_hint">选择日期范围会自动勾选范围内日志，之前手动勾选的日志会保留</string>
+    <string name="qsl_grid_mismatch_title">网格不一致</string>
+    <string name="qsl_grid_mismatch_message">当前设置网格：%1$s\n日志网格：%2$s\n日志：%3$s\n\n网格不一致，已自动取消勾选该日志。</string>
+    <string name="qsl_grid_mismatch_multi">有 %1$d 条日志的网格与当前设置网格 %2$s 不一致，已自动取消勾选。\n例如：%3$s (%4$s)</string>
     <string name="tracker_query_qso_info">正在查询QSO日志数据…</string>
     <string name="html_callsign_grid_total">合计：%d</string>
     <string name="html_message_page_count">总页数：%d</string>

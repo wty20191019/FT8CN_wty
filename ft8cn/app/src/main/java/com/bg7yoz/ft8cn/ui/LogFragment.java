@@ -10,6 +10,7 @@ import static android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE;
 
 import android.annotation.SuppressLint;
 import android.app.AlertDialog;
+import android.app.DatePickerDialog;
 import android.app.ProgressDialog;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -29,8 +30,11 @@ import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.DatePicker;
 import android.widget.EditText;
+import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -72,6 +76,7 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Locale;
@@ -861,36 +866,105 @@ public class LogFragment extends Fragment {
     }
 
     /**
-     * 多选日志后上传或导出到 LoTW
+     * 多选日志后上传或导出到 LoTW，支持按时间范围自动勾选并保留手动勾选
      */
     private void showLotwSelectionDialog(final ArrayList<QSLRecordStr> records) {
-        final boolean[] checked = new boolean[records.size()];
+        View view = LayoutInflater.from(requireContext())
+                .inflate(R.layout.dialog_lotw_select_logs, null);
+        final Button startDateButton = (Button) view.findViewById(R.id.lotwStartDateButton);
+        final Button endDateButton = (Button) view.findViewById(R.id.lotwEndDateButton);
+        Button clearDateButton = (Button) view.findViewById(R.id.lotwClearDateButton);
+        final ListView listView = (ListView) view.findViewById(R.id.lotwLogsListView);
+
         String[] items = new String[records.size()];
         for (int i = 0; i < records.size(); i++) {
             QSLRecordStr r = records.get(i);
-            // 默认全部不勾选，由用户自己选择要上传的日志
-            checked[i] = false;
             items[i] = r.getCall() + "  " + r.getTime_on() + "  "
                     + r.getBand() + " " + r.getMode()
                     + (r.isLotW_uploaded ? GeneralVariables.getStringFromResource(
                     R.string.lotw_uploaded_mark) : "");
         }
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(),
+                android.R.layout.simple_list_item_multiple_choice, items);
+        listView.setAdapter(adapter);
+        listView.setChoiceMode(ListView.CHOICE_MODE_MULTIPLE);
+        final String stationGrid = lotwPrefs().getString("station_grid", "").trim();
+        listView.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener() {
+            @Override
+            public void onItemClick(android.widget.AdapterView<?> parent, View view,
+                                    final int position, long id) {
+                listView.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!listView.isItemChecked(position)) return;
+                        QSLRecordStr rec = records.get(position);
+                        if (!isStationGridMatch(rec, stationGrid)) {
+                            listView.setItemChecked(position, false);
+                            showGridMismatchWarning(stationGrid,
+                                    rec.getMy_gridsquare(), rec.getCall());
+                        }
+                    }
+                });
+            }
+        });
+
+        final int[] startDate = {Integer.MAX_VALUE};
+        final int[] endDate = {Integer.MIN_VALUE};
+        final Calendar calendar = Calendar.getInstance();
+
+        startDateButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                new DatePickerDialog(requireContext(), new DatePickerDialog.OnDateSetListener() {
+                    @Override
+                    public void onDateSet(DatePicker view, int year, int month, int day) {
+                        startDate[0] = year * 10000 + (month + 1) * 100 + day;
+                        startDateButton.setText(String.format(Locale.US,
+                                "%04d-%02d-%02d", year, month + 1, day));
+                        applyDateRange(records, listView, startDate[0], endDate[0],
+                                stationGrid);
+                    }
+                }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH),
+                        calendar.get(Calendar.DAY_OF_MONTH)).show();
+            }
+        });
+
+        endDateButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                new DatePickerDialog(requireContext(), new DatePickerDialog.OnDateSetListener() {
+                    @Override
+                    public void onDateSet(DatePicker view, int year, int month, int day) {
+                        endDate[0] = year * 10000 + (month + 1) * 100 + day;
+                        endDateButton.setText(String.format(Locale.US,
+                                "%04d-%02d-%02d", year, month + 1, day));
+                        applyDateRange(records, listView, startDate[0], endDate[0],
+                                stationGrid);
+                    }
+                }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH),
+                        calendar.get(Calendar.DAY_OF_MONTH)).show();
+            }
+        });
+
+        clearDateButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startDate[0] = Integer.MAX_VALUE;
+                endDate[0] = Integer.MIN_VALUE;
+                startDateButton.setText(R.string.lotw_start_date);
+                endDateButton.setText(R.string.lotw_end_date);
+            }
+        });
+
         new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.lotw_select_logs_title)
-                .setMultiChoiceItems(items, checked,
-                        new DialogInterface.OnMultiChoiceClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialog, int which,
-                                                boolean isChecked) {
-                                checked[which] = isChecked;
-                            }
-                        })
+                .setView(view)
                 .setPositiveButton(R.string.lotw_upload_button,
                         new DialogInterface.OnClickListener() {
                             @Override
                             public void onClick(DialogInterface dialog, int which) {
                                 ArrayList<QSLRecordStr> selected =
-                                        collectSelectedRecords(records, checked);
+                                        collectSelectedRecords(records, listView);
                                 if (selected.isEmpty()) {
                                     Toast.makeText(requireContext(),
                                             R.string.lotw_selected_none,
@@ -905,7 +979,7 @@ public class LogFragment extends Fragment {
                             @Override
                             public void onClick(DialogInterface dialog, int which) {
                                 ArrayList<QSLRecordStr> selected =
-                                        collectSelectedRecords(records, checked);
+                                        collectSelectedRecords(records, listView);
                                 if (selected.isEmpty()) {
                                     Toast.makeText(requireContext(),
                                             R.string.lotw_selected_none,
@@ -919,11 +993,85 @@ public class LogFragment extends Fragment {
                 .show();
     }
 
+    /**
+     * 自动勾选时间范围内的日志，不清除之前手动勾选的记录；
+     * 网格与当前设置不一致的日志会弹出警告并自动取消勾选。
+     */
+    private void applyDateRange(ArrayList<QSLRecordStr> records, ListView listView,
+                                int startDate, int endDate, String stationGrid) {
+        if (startDate == Integer.MAX_VALUE && endDate == Integer.MIN_VALUE) return;
+        int mismatchCount = 0;
+        String exampleCall = "";
+        String exampleGrid = "";
+        for (int i = 0; i < records.size(); i++) {
+            String[] dt = splitDateTime(records.get(i).getTime_on());
+            String date = dt[0] == null ? "" : dt[0].replace("-", "").trim();
+            if (date.length() != 8) continue;
+            try {
+                int value = Integer.parseInt(date);
+                if (value >= startDate && value <= endDate) {
+                    QSLRecordStr rec = records.get(i);
+                    if (!isStationGridMatch(rec, stationGrid)) {
+                        listView.setItemChecked(i, false);
+                        mismatchCount++;
+                        if (exampleCall.isEmpty()) {
+                            exampleCall = rec.getCall();
+                            exampleGrid = rec.getMy_gridsquare();
+                        }
+                    } else {
+                        listView.setItemChecked(i, true);
+                    }
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        if (mismatchCount > 0) {
+            showGridMismatchMultiWarning(stationGrid, mismatchCount,
+                    exampleCall, exampleGrid);
+        }
+    }
+
+    private static boolean isStationGridMatch(QSLRecordStr record, String stationGrid) {
+        String logGrid = record.getMy_gridsquare() == null
+                ? "" : record.getMy_gridsquare().trim();
+        String stGrid = stationGrid == null ? "" : stationGrid.trim();
+        if (logGrid.isEmpty() || stGrid.isEmpty()) return true;
+        int cmpLen = Math.min(logGrid.length(), stGrid.length());
+        return cmpLen > 0
+                && logGrid.substring(0, cmpLen).equalsIgnoreCase(stGrid.substring(0, cmpLen));
+    }
+
+    private void showGridMismatchWarning(String stationGrid, String logGrid, String call) {
+        new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.qsl_grid_mismatch_title)
+                .setMessage(String.format(Locale.US,
+                        GeneralVariables.getStringFromResource(
+                                R.string.qsl_grid_mismatch_message),
+                        stationGrid, logGrid == null ? "" : logGrid,
+                        call == null ? "" : call))
+                .setPositiveButton(R.string.ok_confirmed, null)
+                .show();
+    }
+
+    private void showGridMismatchMultiWarning(String stationGrid, int count,
+                                              String exampleCall, String exampleGrid) {
+        new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.qsl_grid_mismatch_title)
+                .setMessage(String.format(Locale.US,
+                        GeneralVariables.getStringFromResource(
+                                R.string.qsl_grid_mismatch_multi),
+                        count, stationGrid == null ? "" : stationGrid,
+                        exampleCall == null ? "" : exampleCall,
+                        exampleGrid == null ? "" : exampleGrid))
+                .setPositiveButton(R.string.ok_confirmed, null)
+                .show();
+    }
+
     private ArrayList<QSLRecordStr> collectSelectedRecords(
-            ArrayList<QSLRecordStr> records, boolean[] checked) {
+            ArrayList<QSLRecordStr> records, ListView listView) {
         ArrayList<QSLRecordStr> selected = new ArrayList<>();
-        for (int i = 0; i < records.size() && i < checked.length; i++) {
-            if (checked[i]) selected.add(records.get(i));
+        for (int i = 0; i < records.size(); i++) {
+            if (listView.isItemChecked(i)) selected.add(records.get(i));
         }
         return selected;
     }
@@ -944,6 +1092,17 @@ public class LogFragment extends Fragment {
         return !(station.grid.isEmpty() || station.ituz.isEmpty() || station.cqz.isEmpty());
     }
 
+    private boolean validateStationGrid(ArrayList<QSLRecordStr> records,
+                                        String stationGrid) {
+        for (QSLRecordStr r : records) {
+            if (!isStationGridMatch(r, stationGrid)) {
+                showGridMismatchWarning(stationGrid, r.getMy_gridsquare(), r.getCall());
+                return false;
+            }
+        }
+        return true;
+    }
+
     private void uploadWithSettings(final ArrayList<QSLRecordStr> records) {
         SharedPreferences prefs = lotwPrefs();
         LoTWTq8Signer.Station station = loadLotwStationSettings(prefs);
@@ -952,6 +1111,7 @@ public class LogFragment extends Fragment {
                     Toast.LENGTH_LONG).show();
             return;
         }
+        if (!validateStationGrid(records, station.grid)) return;
         File certFile = new File(prefs.getString("cert_path", ""));
         String password = prefs.getString("cert_password", "");
         uploadRecordsToLotw(records, certFile, password, station);
@@ -965,6 +1125,7 @@ public class LogFragment extends Fragment {
                     Toast.LENGTH_LONG).show();
             return;
         }
+        if (!validateStationGrid(records, station.grid)) return;
         File certFile = new File(prefs.getString("cert_path", ""));
         String password = prefs.getString("cert_password", "");
         exportTq8(records, certFile, password, station);

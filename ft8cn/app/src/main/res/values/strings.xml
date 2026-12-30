@@ -471,6 +471,13 @@
     <string name="lotw_pull_success">Pulled %1$d records from LoTW</string>
     <string name="lotw_pull_failed">LoTW pull failed: %1$s</string>
     <string name="lotw_need_web_config">Please set LoTW website username and password in Settings</string>
+    <string name="lotw_start_date">Start date</string>
+    <string name="lotw_end_date">End date</string>
+    <string name="lotw_clear_date">Clear range</string>
+    <string name="lotw_range_hint">Choosing a date range checks logs in range; existing manual checks are kept</string>
+    <string name="qsl_grid_mismatch_title">Grid mismatch</string>
+    <string name="qsl_grid_mismatch_message">Configured grid: %1$s\nLog grid: %2$s\nLog: %3$s\n\nGrid does not match; this log has been unchecked.</string>
+    <string name="qsl_grid_mismatch_multi">%1$d log(s) do not match the configured grid %2$s and were unchecked.\nExample: %3$s (%4$s)</string>
     <string name="tracker_query_qso_info">Querying QSO data…</string>
     <string name="html_callsign_grid_total">Total : %d</string>
     <string name="html_message_page_count">Page count : %d</string>
